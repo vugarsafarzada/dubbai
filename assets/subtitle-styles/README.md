@@ -9,6 +9,7 @@ The Remotion composition `DubbedVideo` renders them (see `tools/remotion/README.
 | name, description | string | shown in GUI and kickoff |
 | fontFamily | string | font family name |
 | fontSource | `google` or `local` | `google`: loaded from Google Fonts. `local`: file in `assets/fonts/` named in `fontFile` |
+| fontCssUrl | string (optional) | Google font stylesheet `https://fonts.googleapis.com/css2?family=...`. Set it in the GUI by pasting the embed code from fonts.google.com (Get font > Get embed code); weights offered = weights in that link |
 | fontFile | string (optional) | file name inside `assets/fonts/` when `fontSource` is `local` |
 | fontWeight | number | 100..900 |
 | fontSizePct | number | font size as % of video height (resolution independent) |

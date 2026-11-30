@@ -618,10 +618,15 @@ route('PUT', '/api/styles/([^/]+)', async (req, res, [rawId]) => {
   if (!s.name) throw bad('name is required');
   if (s.fontSource === 'local') {
     if (!s.fontFile || !listLocalFonts().includes(s.fontFile)) throw bad('choose a local font file from assets/fonts/');
-  } else { s.fontSource = 'google'; delete s.fontFile; }
+    delete s.fontCssUrl;
+  } else {
+    s.fontSource = 'google'; delete s.fontFile;
+    // Google font chosen by pasting the fonts.google.com embed code: only the css2 stylesheet URL is stored
+    if (s.fontCssUrl !== undefined && !/^https:\/\/fonts\.googleapis\.com\/css2\?[^"'\s<>]+$/.test(String(s.fontCssUrl))) throw bad('fontCssUrl must be a https://fonts.googleapis.com/css2?... link');
+  }
   delete s.canCoverBurnedIn; // obsolete: burned-in subtitles are blurred, every style works
   // keep the documented key order
-  const order = ['id', 'name', 'description', 'fontFamily', 'fontSource', 'fontFile', 'fontWeight', 'fontSizePct', 'lineHeight', 'textTransform',
+  const order = ['id', 'name', 'description', 'fontFamily', 'fontSource', 'fontCssUrl', 'fontFile', 'fontWeight', 'fontSizePct', 'lineHeight', 'textTransform',
     'color', 'stroke', 'shadow', 'background', 'position', 'maxLines'];
   const out = {};
   for (const k of order) if (s[k] !== undefined) out[k] = s[k];

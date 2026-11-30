@@ -57,29 +57,64 @@ function loadLocalFont(family, file, onLoad) {
   const ff = new FontFace(family, `url(/media/assets/fonts/${encodeURIComponent(file)})`);
   ff.load().then((f) => { document.fonts.add(f); onLoad(); }, () => toast(`Could not load font file ${file}`, true));
 }
+// Parse a fonts.google.com embed snippet (or a bare css2 URL) into { url, families: [{ name, weights, italic }] }.
+export function parseGoogleEmbed(text) {
+  const m = String(text || '').replace(/&amp;/g, '&').match(/https:\/\/fonts\.googleapis\.com\/css2\?[^"'\s<>]+/);
+  if (!m) return null;
+  const url = m[0];
+  const families = new URL(url).searchParams.getAll('family').map((spec) => {
+    const [name, axesPart] = spec.split(':');
+    const weights = new Set(); let italic = false;
+    if (axesPart && axesPart.includes('@')) {
+      const [axes, values] = axesPart.split('@');
+      const names = axes.split(',');
+      const wi = names.indexOf('wght'); const ii = names.indexOf('ital');
+      for (const tuple of values.split(';')) {
+        const v = tuple.split(',');
+        if (ii >= 0 && v[ii] === '1') { italic = true; continue; }
+        if (wi < 0) continue;
+        const w = v[wi];
+        if (w.includes('..')) { const [a, b] = w.split('..').map(Number); for (let x = 100; x <= 900; x += 100) if (x >= a && x <= b) weights.add(x); }
+        else weights.add(Number(w));
+      }
+    }
+    if (!weights.size) weights.add(400);
+    return { name: name.trim(), weights: [...weights].sort((a, b) => a - b), italic };
+  }).filter((f) => f.name);
+  return families.length ? { url, families } : null;
+}
+export const embedSnippet = (url) => `<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n<link href="${url}" rel="stylesheet">`;
+function loadCssUrl(url, family, weight, onLoad) {
+  const key = `u:${url}:${weight}`;
+  if (loadedFonts.has(key)) return;
+  loadedFonts.add(key);
+  if (!document.querySelector(`link[data-font-url="${CSS.escape(url)}"]`)) {
+    const link = h('link', { rel: 'stylesheet', href: url, 'data-font-url': url });
+    link.onload = () => document.fonts.load(`${weight} 20px "${family}"`, SAMPLE_CHARS).then(onLoad, onLoad);
+    document.head.append(link);
+  } else document.fonts.load(`${weight} 20px "${family}"`, SAMPLE_CHARS).then(onLoad, onLoad);
+}
 function ensureFont(s, onLoad) {
   if (s.fontSource === 'local' && s.fontFile) loadLocalFont(s.fontFamily || s.fontFile, s.fontFile, onLoad);
+  else if (s.fontCssUrl) loadCssUrl(s.fontCssUrl, s.fontFamily, s.fontWeight || 400, onLoad);
   else if (s.fontFamily) loadGoogleFont(s.fontFamily, s.fontWeight || 400, onLoad);
 }
 let pickerFontsLoaded = false;
-function loadPickerFonts(google) {
-  if (pickerFontsLoaded) return;
-  pickerFontsLoaded = true;
-  const fams = google.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}`).join('&');
-  document.head.append(h('link', { rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?${fams}&text=${encodeURIComponent(SAMPLE_CHARS)}&display=swap` }));
-}
 
 // ---------- preview renderer (shared contract with Remotion: sizes relative to video height, px values at 1080p) ----------
 export function renderPreview(frame, s, { text, burned, blurPx = 28 }) {
   const W = frame.clientWidth; const H = W * 9 / 16; const k = H / 1080;
   frame.querySelectorAll('.burned, .blurzone, .sub-pos').forEach((e) => e.remove());
-  let burnedEl = null;
   if (burned) {
-    burnedEl = h('div', { class: 'burned', style: {
+    // Same rule as the render: the blur follows the old caption itself (its own box padded ~1.2% of height), never a
+    // wide static zone and never an opaque cover box. The blur element sits inside the caption wrapper, so CSS sizes it
+    // to the text at any preview width.
+    const pad = 0.012 * H;
+    frame.append(h('div', { class: 'burned', style: {
       left: `${BURNED.x * W}px`, top: `${BURNED.y * H}px`, width: `${BURNED.w * W}px`, height: `${BURNED.h * H}px`,
       fontSize: `${H * 0.045}px`, WebkitTextStroke: `${Math.max(1, 5 * k)}px #000`,
-    } }, h('span', {}, 'Original burned-in subtitle text'));
-    frame.append(burnedEl);
+    } }, h('span', { class: 'burned-cap' }, 'Original burned-in subtitle text',
+      h('span', { class: 'blurzone', style: { inset: `${-pad}px`, backdropFilter: `blur(${blurPx * k}px)`, WebkitBackdropFilter: `blur(${blurPx * k}px)` } }))));
   }
   const box = h('div', { class: 'sub-box', style: {
     fontFamily: `"${s.fontFamily}", sans-serif`, fontWeight: String(s.fontWeight), fontSize: `${(s.fontSizePct / 100) * H}px`,
@@ -98,14 +133,7 @@ export function renderPreview(frame, s, { text, burned, blurPx = 28 }) {
   const justify = { left: 'flex-start', right: 'flex-end', center: 'center' }[s.position.align] || 'center';
   let pos;
   if (burned) {
-    // Same rule as the render: the blur follows the old caption itself (its own tight box, padded ~1.2%), never a wide
-    // static zone and never an opaque cover box; the new subtitle is centered on the caption band, its own style on top.
-    const fr = frame.getBoundingClientRect(); const tr = burnedEl.firstChild.getBoundingClientRect();
-    const pad = 0.012 * H;
-    frame.append(h('div', { class: 'blurzone', style: {
-      left: `${tr.left - fr.left - pad}px`, top: `${tr.top - fr.top - pad}px`, width: `${tr.width + 2 * pad}px`, height: `${tr.height + 2 * pad}px`,
-      backdropFilter: `blur(${blurPx * k}px)`, WebkitBackdropFilter: `blur(${blurPx * k}px)`,
-    } }));
+    // the new subtitle is centered on the caption band and drawn with its own style on top of the blur
     pos = h('div', { class: 'sub-pos', style: {
       left: `${BURNED.x * W}px`, top: `${BURNED.y * H}px`, width: `${BURNED.w * W}px`, height: `${BURNED.h * H}px`, alignItems: 'center', justifyContent: 'center',
     } }, box);
@@ -125,7 +153,6 @@ export function renderPreview(frame, s, { text, burned, blurPx = 28 }) {
 export async function renderStylesPage(main) {
   let { styles, defaultStyle } = await api('GET', '/api/styles');
   const fonts = await api('GET', '/api/fonts');
-  loadPickerFonts(fonts.google);
   let cur = null; let isNew = false; let dirty = false;
   let previewText = DEFAULT_TEXT; let showBurned = false;
   const blurPx = Number((await api('GET', '/api/settings').catch(() => ({}))).burnedInBlurPx) || 28;
@@ -209,32 +236,66 @@ export async function renderStylesPage(main) {
   };
 
   function fontPicker() {
-    const btn = h('button', { type: 'button', class: 'btn font-btn', 'data-icon': 'type' });
-    const menu = h('div', { class: 'font-menu hidden' });
-    const familyInput = h('input', { type: 'text', value: cur.fontFamily });
-    const drawBtn = () => btn.replaceChildren(h('span', { style: { fontFamily: `"${cur.fontFamily}", sans-serif` } }, cur.fontFamily),
-      h('span', { class: 'muted small' }, cur.fontSource === 'local' ? `local: ${cur.fontFile}` : 'Google Fonts'));
-    const opt = (label, sub, fam, on, pick) => h('div', { class: `font-opt${on ? ' on' : ''}`, onclick: () => { pick(); menu.classList.add('hidden'); drawBtn(); familyInput.value = cur.fontFamily; touch(); } },
-      h('div', { class: 'fn' }, label, sub ? `  ·  ${sub}` : ''), h('div', { class: 'fs', style: { fontFamily: `"${fam}", sans-serif` } }, SAMPLE_CHARS));
-    const drawMenu = () => {
-      menu.replaceChildren(h('div', { class: 'grp' }, 'Google Fonts (Azerbaijani capable)'),
-        fonts.google.map((f) => opt(f, '', f, cur.fontSource !== 'local' && cur.fontFamily === f, () => { cur.fontSource = 'google'; delete cur.fontFile; cur.fontFamily = f; })),
-        h('div', { class: 'grp' }, 'Local files (assets/fonts/)'),
-        fonts.local.length ? fonts.local.map((file) => {
-          const fam = file.replace(/\.[^.]+$/, '');
-          loadLocalFont(fam, file, () => {});
-          return opt(fam, file, fam, cur.fontSource === 'local' && cur.fontFile === file, () => { cur.fontSource = 'local'; cur.fontFile = file; cur.fontFamily = fam; });
-        }) : h('div', { class: 'muted small', style: { padding: '4px 8px 8px' } }, 'No font files yet. Drop .ttf/.otf/.woff2 into assets/fonts/.'));
+    // Google font: paste the embed code from fonts.google.com (Get font > Get embed code > <link>). Local: assets/fonts.
+    const ALL_W = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+    let parsed = cur.fontCssUrl ? parseGoogleEmbed(cur.fontCssUrl) : null;
+    const embed = h('textarea', { rows: 4, class: 'mono embed-input', spellcheck: false,
+      placeholder: '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;700&display=swap" rel="stylesheet">' });
+    embed.value = cur.fontSource !== 'local' && cur.fontCssUrl ? embedSnippet(cur.fontCssUrl) : '';
+    const status = h('div', { class: 'small embed-status' });
+    const famSel = h('select');
+    const famField = h('label', { class: 'field' }, h('span', {}, 'Family'), famSel);
+    const weightSel = h('select');
+    const localSel = h('select', {}, h('option', { value: '' }, 'Google font (embed code above)'),
+      fonts.local.map((file) => h('option', { value: file, selected: cur.fontSource === 'local' && cur.fontFile === file }, file)));
+    const weightsNow = () => {
+      if (cur.fontSource === 'local') return ALL_W;
+      const f = parsed?.families.find((x) => x.name === cur.fontFamily);
+      return f ? f.weights : ALL_W;
     };
-    btn.onclick = (e) => { e.stopPropagation(); drawMenu(); menu.classList.toggle('hidden'); };
-    const close = (e) => { if (!menu.isConnected) { document.removeEventListener('click', close); return; } if (!menu.contains(e.target)) menu.classList.add('hidden'); };
-    document.addEventListener('click', close);
-    familyInput.addEventListener('input', () => { cur.fontFamily = familyInput.value; drawBtn(); touch(); });
-    drawBtn();
+    const drawWeights = () => {
+      const ws = weightsNow();
+      if (!ws.includes(Number(cur.fontWeight))) cur.fontWeight = ws.reduce((a, b) => (Math.abs(b - 700) < Math.abs(a - 700) ? b : a));
+      weightSel.replaceChildren(...ws.map((w) => h('option', { value: w, selected: Number(cur.fontWeight) === w }, String(w))));
+    };
+    const drawStatus = () => {
+      famSel.replaceChildren(...(parsed?.families || []).map((f) => h('option', { value: f.name, selected: f.name === cur.fontFamily }, f.name)));
+      famField.classList.toggle('hidden', !parsed || parsed.families.length < 2 || cur.fontSource === 'local');
+      embed.disabled = cur.fontSource === 'local';
+      if (cur.fontSource === 'local') { status.className = 'small embed-status muted'; status.textContent = `Using local file assets/fonts/${cur.fontFile} as "${cur.fontFamily}".`; return; }
+      if (parsed) {
+        const f = parsed.families.find((x) => x.name === cur.fontFamily) || parsed.families[0];
+        status.className = 'small embed-status ok';
+        status.replaceChildren(h('b', { style: { fontFamily: `"${f.name}", sans-serif` } }, f.name), `  ·  weights ${f.weights.join(', ')}${f.italic ? '  ·  italic' : ''}  ·  `, h('span', { style: { fontFamily: `"${f.name}", sans-serif` } }, SAMPLE_CHARS));
+      } else if (embed.value.trim()) {
+        status.className = 'small embed-status err'; status.textContent = 'No fonts.googleapis.com/css2 link found. Paste the <link> embed code from fonts.google.com.';
+      } else {
+        status.className = 'small embed-status muted'; status.textContent = `Current: "${cur.fontFamily}" (loaded by name). Paste an embed code to choose another Google font.`;
+      }
+    };
+    embed.addEventListener('input', () => {
+      const p = parseGoogleEmbed(embed.value);
+      if (p) {
+        parsed = p; cur.fontSource = 'google'; delete cur.fontFile; cur.fontCssUrl = p.url;
+        if (!p.families.some((f) => f.name === cur.fontFamily)) cur.fontFamily = p.families[0].name;
+        drawWeights(); touch();
+      }
+      drawStatus();
+    });
+    famSel.addEventListener('change', () => { cur.fontFamily = famSel.value; drawWeights(); drawStatus(); touch(); });
+    weightSel.addEventListener('change', () => { cur.fontWeight = Number(weightSel.value); touch(); });
+    localSel.addEventListener('change', () => {
+      if (localSel.value) { cur.fontSource = 'local'; cur.fontFile = localSel.value; cur.fontFamily = localSel.value.replace(/\.[^.]+$/, ''); delete cur.fontCssUrl; }
+      else { cur.fontSource = 'google'; delete cur.fontFile; parsed = parseGoogleEmbed(embed.value); if (parsed) { cur.fontCssUrl = parsed.url; cur.fontFamily = parsed.families[0].name; } }
+      drawWeights(); drawStatus(); touch();
+    });
+    drawWeights(); drawStatus();
     return [
-      h('label', { class: 'field', style: { gridColumn: 'span 2' } }, h('span', {}, 'Font'), h('div', { class: 'font-picker' }, btn, menu)),
-      h('label', { class: 'field' }, h('span', {}, 'Font family name'), familyInput),
-    ];
+      h('label', { class: 'field', style: { gridColumn: '1 / -1' } }, h('span', {}, 'Google Fonts embed code'), embed, status),
+      famField,
+      h('label', { class: 'field' }, h('span', {}, 'Weight'), weightSel),
+      fonts.local.length ? h('label', { class: 'field' }, h('span', {}, 'Local font (assets/fonts)'), localSel) : null,
+    ].filter(Boolean);
   }
 
   function drawEditor() {
@@ -260,7 +321,6 @@ export async function renderStylesPage(main) {
       h('div', { class: 'card stack' },
         h('div', { class: 'form-grid' }, idField, text('Name', 'name'), text('Description', 'description')),
         group('Font', null, ...fontPicker(),
-          choice('Weight', 'fontWeight', [100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => [w, String(w)]), Number),
           num('Size (% of video height)', 'fontSizePct', { min: 1, max: 15, step: 0.1, range: true }),
           num('Line height', 'lineHeight', { min: 0.8, max: 2.5, step: 0.05 }),
           choice('Text transform', 'textTransform', [['none', 'none'], ['uppercase', 'UPPERCASE'], ['lowercase', 'lowercase']]),

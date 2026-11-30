@@ -263,6 +263,7 @@ td input, td select { width: 100%; padding: 5px 7px; }
 .frame .scene-b { position: absolute; right: 18%; bottom: 0; width: 14%; height: 55%; background: #22201e; border-radius: 45% 45% 0 0; opacity: 0.9; }
 .frame .scene-h { position: absolute; left: 0; right: 0; top: 52%; height: 1px; background: rgba(255, 252, 242, 0.12); }
 .frame .burned { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; color: #fff; font-family: Arial, sans-serif; font-weight: 700; -webkit-text-stroke: 0; paint-order: stroke fill; }
+.frame .burned-cap { position: relative; display: inline-block; }
 .frame .blurzone { position: absolute; border-radius: 6px; }
 .frame .sub-pos { position: absolute; display: flex; }
 .frame .sub-box { display: inline-block; max-width: 100%; word-break: break-word; }
@@ -316,3 +317,9 @@ legend label { display: inline-flex; gap: 6px; align-items: center; cursor: poin
 .modal-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); }
 .modal-check input { margin-top: 3px; accent-color: var(--accent); }
 .modal-actions { justify-content: flex-end; margin-top: 4px; }
+
+/* font embed code (fonts.google.com) */
+.embed-input { width: 100%; resize: vertical; font-size: 12px; line-height: 1.45; min-height: 84px; }
+.embed-status { margin-top: 6px; }
+.embed-status.ok { color: var(--text); }
+.embed-status.err { color: var(--accent); font-weight: 600; }
