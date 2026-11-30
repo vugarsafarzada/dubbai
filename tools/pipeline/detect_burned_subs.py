@@ -52,14 +52,34 @@ def video_info(job):
 
 
 def extract_frames(job, src, times, out_dir):
+    """Grab one frame per time. A frame that cannot be decoded (common near the very end of a file) is retried
+    0.5 s earlier once, then skipped and logged, so one bad timestamp never fails the whole stage."""
+    def grab(t, p):
+        run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{t:.3f}", "-i", src,
+             "-frames:v", "1", "-vf", "scale='min(1920,iw)':-2", "-q:v", "2", p], f"ffmpeg frame at {t:.2f}s")
+        if not p.exists() or p.stat().st_size == 0:
+            raise PipelineError(f"ffmpeg wrote no frame at {t:.2f}s")
+
     def one(i_t):
         i, t = i_t
         p = out_dir / f"f{i + 1:03d}_{t:09.2f}.jpg"
-        run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{t:.3f}", "-i", src,
-             "-frames:v", "1", "-vf", "scale='min(1920,iw)':-2", "-q:v", "2", p], f"ffmpeg frame at {t:.2f}s")
-        return t, p
+        for tt in (t, max(0.0, t - 0.5)):
+            try:
+                grab(tt, p)
+                return tt, p
+            except PipelineError:
+                continue
+        return None
+
     with ThreadPoolExecutor(max_workers=6) as ex:
-        return list(ex.map(one, enumerate(times)))
+        results = list(ex.map(one, enumerate(times)))
+    shots = [r for r in results if r]
+    skipped = [round(t, 2) for t, r in zip(times, results) if r is None]
+    if skipped:
+        job.log(f"Skipped {len(skipped)} undecodable frame(s) at {skipped}")
+    if len(shots) < max(4, len(times) // 2):
+        raise PipelineError(f"only {len(shots)} of {len(times)} frames could be extracted")
+    return shots
 
 
 def ocr_frame(path, langs):
@@ -146,7 +166,8 @@ def main(job, args):
     src = job.source_file()
     dur, w, h = video_info(job)
     n = max(4, args.samples)
-    times = [dur * (i + 0.5) / n for i in range(n)]
+    last = max(0.0, dur - 0.4)  # stay clear of the very last frames, they often cannot be decoded
+    times = [min(dur * (i + 0.5) / n, last) for i in range(n)]
     out_dir = job.path("subtitles", "frames")
     if out_dir.exists():
         shutil.rmtree(out_dir)
@@ -165,6 +186,7 @@ def main(job, args):
     t2 = time.time()
     job.log(f"Frames extracted in {t1 - t0:.1f}s, OCR in {t2 - t1:.1f}s")
 
+    n = len(frames)  # frames actually checked (undecodable ones were skipped)
     static = find_static([b for _, b in frames], n)
     static_list = []
     for key in static:

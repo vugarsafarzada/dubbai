@@ -16,3 +16,4 @@ Format: `YYYY-MM-DD: symptom -> cause -> fix`
   imports matplotlib) and Vision warm-up -> normal. `MPLCONFIGDIR` points into `tools/cache/matplotlib`.
 - 2026-11-30: test result: drawn subtitle box about x 0.12 to 0.88, y 0.83 to 0.91; detected region
   x=0.107 y=0.822 w=0.788 h=0.090 in 53 of 60 frames (the other 7 had no subtitle on screen), confidence 1.0.
+- 2026-11-30: detect_burned_subs failed on a real 19 s YouTube clip ("Could not open encoder before EOF" at 18.90 s) -> seeking to the last ~0.1 s of a file gives ffmpeg no decodable frame and one bad frame aborted the stage -> sample times are clamped to duration - 0.4 s, a failed frame is retried 0.5 s earlier, then skipped and logged.
