@@ -72,32 +72,30 @@ const CueText: React.FC<{ cue: Cue; style: React.CSSProperties; lang: string | n
 );
 
 /**
- * Text area for cover mode. One line of text is vertically centered in the (padded) region.
- * Width: the wider of the region and style maxWidthPct, centered on the region, clamped to the frame,
- * so short burned-in regions do not force narrow, many-line wrapping.
- * Extra lines grow away from the nearest frame edge (upward for bottom regions), never off-screen.
+ * Text area for cover mode: the text block is CENTERED on `center` (the old caption line, normalized 0..1).
+ * A one line cue sits exactly on the blurred old caption; extra lines grow up and down equally.
+ * The area is symmetric around the center and clamped to the frame, so it never leaves the frame.
+ * Width: the wider of the region and style maxWidthPct, centered on center.x, clamped to the frame.
  */
-const coverTextArea = (r: Region, style: SubtitleStyle, width: number, height: number): React.CSSProperties => {
+const coverTextArea = (r: Region, center: { x: number; y: number }, style: SubtitleStyle, width: number, height: number): React.CSSProperties => {
   const textW = Math.min(width, Math.max(r.w * width, (style.position.maxWidthPct / 100) * width));
-  const centerX = (r.x + r.w / 2) * width;
+  const centerX = center.x * width;
   const left = Math.min(Math.max(0, centerX - textW / 2), width - textW);
-  // Layout height of one line. Inline vertical padding is drawn outside the line box, so it is not counted.
-  const lineBox = (style.fontSizePct / 100) * sizeBase(width, height) * style.lineHeight;
-  const inset = Math.max(0, (r.h * height - lineBox) / 2);
-  const bottomRegion = r.y + r.h / 2 >= 0.5;
-  const base: React.CSSProperties = {
+  const cy = clamp01(center.y) * height;
+  const half = Math.min(cy, height - cy);
+  return {
     position: 'absolute',
     left,
     width: textW,
+    top: cy - half,
+    height: 2 * half,
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
+    justifyContent: 'center',
     textAlign: 'center',
     gap: 0.01 * sizeBase(width, height),
   };
-  return bottomRegion
-    ? { ...base, top: 0, height: (r.y + r.h) * height, justifyContent: 'flex-end', paddingBottom: inset }
-    : { ...base, top: r.y * height, bottom: 0, justifyContent: 'flex-start', paddingTop: inset };
 };
 
 
@@ -163,9 +161,10 @@ export const SubtitleLayer: React.FC<{
   cues: Cue[];
   style: SubtitleStyle;
   blurRegion: Region | null;
+  anchor?: { x: number; y: number } | null;
   fontFamily: string;
   language: string | null;
-}> = ({ cues, style, blurRegion, fontFamily, language }) => {
+}> = ({ cues, style, blurRegion, anchor, fontFamily, language }) => {
   const { width, height } = useVideoConfig();
   const active = useActiveCues(cues);
   const tStyle = textStyle(style, fontFamily, height, width);
@@ -174,7 +173,7 @@ export const SubtitleLayer: React.FC<{
     const r = padRegion(blurRegion);
     return (
       <AbsoluteFill>
-        <div style={coverTextArea(r, style, width, height)}>
+        <div style={coverTextArea(r, anchor ?? { x: r.x + r.w / 2, y: r.y + r.h / 2 }, style, width, height)}>
           {active.map((cue) => (
             <div key={cue.id} style={{ maxWidth: '100%' }}>
               <CueText cue={cue} lang={language} style={tStyle} />

@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 // Renders output/<JOB_ID>/vN.mp4 with the DubbedVideo composition and registers it as a version.
 // Usage: node tools/remotion/scripts/render.mjs <JOB_ID> [--notes "..."] [--rebuild] [--crf 18] [--concurrency N]
-// Exit codes: 0 ok, 1 error.
+//        [--skip-blur-check]  (debugging only)
+//        --check-only vN [--dismiss "8.0-8.25:shirt print"]...  re-run the blur check on an existing version, no render
+// After the render, subtitle/both jobs with a blur run the whole-video blur check automatically (see blur-check.mjs).
+// Exit codes: 0 ok, 1 error, 2 blur holes found (the vN.mp4 stays, but it is NOT ready for the owner).
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { checkOnlyCli, needsBlurCheck, recordSkipped, runBlurCheck } from './blur-check.mjs';
 
 const REMOTION_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = path.resolve(REMOTION_DIR, '..', '..');
@@ -35,7 +39,9 @@ const opt = (name, def = null) => {
   const i = argv.indexOf(name);
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : def;
 };
+if (argv.includes('--check-only')) checkOnlyCli(argv); // exits
 const rebuild = argv.includes('--rebuild');
+const skipBlurCheck = argv.includes('--skip-blur-check');
 const crf = Number(opt('--crf', '18'));
 if (!Number.isInteger(crf) || crf < 1 || crf > 51) fail('--crf must be an integer 1..51');
 const concurrency = opt('--concurrency');
@@ -108,3 +114,14 @@ dubbai(['version', jobId, file, notes], { quiet: true });
 logJob(jobId, `Render done in ${secs}s: ${outRel}`);
 dubbai(['stage', jobId, 'render', 'done', `${file} rendered`], { quiet: true });
 console.log(outRel);
+
+// ---------- blur coverage check (automatic, owner rule) ----------
+if (needsBlurCheck(props)) {
+  if (skipBlurCheck) {
+    recordSkipped(jobId, file);
+  } else {
+    const res = runBlurCheck(jobId, file);
+    if (res.status === 'holes') process.exit(2);
+    if (res.status === 'error') process.exit(1);
+  }
+}

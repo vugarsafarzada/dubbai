@@ -87,6 +87,9 @@ export const dubbedVideoSchema = z.object({
   blurRegion: regionSchema.nullable().optional(),
   // Per old caption boxes with times (burned_in_track.json). null/absent: blur the static blurRegion all the time.
   blurTrack: z.array(regionSchema.extend({ start: z.number(), end: z.number() })).nullable().optional(),
+  // Center (0..1 of the frame) where new cues are centered: median center of the old caption boxes, duration weighted
+  // (build-props, from burned_in_track.json). null/absent: the center of blurRegion.
+  subtitleAnchor: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).nullable().optional(),
   coverRegion: regionSchema.nullable().optional(), // deprecated alias of blurRegion (old props.json)
   // On-screen text items (kickoff.translateOnScreenText). Times already extended by 0.1 s on both ends.
   onscreenText: z.array(onscreenItemSchema).optional(),

@@ -66,3 +66,16 @@ Newest at the bottom. Format: problem, cause, fix.
    after loading, so a memoized measurement stayed stale (text overflowed its box by 3%). It now returns the fallback-only stack until
    the font is loaded, so measuring components re-run. Test stills: `npx remotion still src/index.ts DubbedVideo out.png --frame=30 --props=p.json --public-dir=<dir with video/>`
    (this ffmpeg has no `drawtext`; make a title video by rendering a still with the composition itself and looping it with `ffmpeg -loop 1`).
+
+## 2026-12-01 new cue below the old caption (v1 rejected by owner)
+- Symptom: new Azerbaijani subtitle sat about 0.04 of the height BELOW the blurred old caption (old at y~850 px, new at ~898 px of 1280).
+- Cause: `coverTextArea` anchored the text block to the bottom of the padded burned-in region (flex-end + inset). The static region was too tall
+  (shirt print merged in), so its bottom was far below the one-line caption.
+- Fix: build-props writes `subtitleAnchor` (duration weighted median center of the blurTrack boxes); `coverTextArea` centers the block on it
+  (symmetric area around the center, clamped to the frame, so 2-line cues grow up and down equally). No track: center of blurRegion.
+  QA: old caption center must lie inside the new cue box (v2 frames at 49.0 and 49.6 s).
+
+## 2026-12-01 automatic blur check in render.mjs
+- `render.mjs` now runs `scripts/blur-check.mjs` after every subtitle/both render with a blur (owner decision: no agent may forget it). Result in `render/qa/blur_check_vN.json` and `versions[].blurCheck`; holes give exit code 2 but keep vN.mp4.
+- Blur-only pass at `--scale=0.5` is NOT safe: Apple Vision then missed the known shirt-print hits (0 holes vs 3 at scale 1), so a leak of the same size could be missed too. Use scale 1; `--muted` and crf 28 are fine. Rendering to an existing file needs `--overwrite`.
+- Dismiss false hits (scene text) only after looking at the frame: `--check-only vN --dismiss "8.0-8.5:shirt print"`. The check-only path renders the blur-only pass from the CURRENT props.json, so it matches vN only if props were not changed since.

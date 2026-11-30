@@ -23,3 +23,20 @@ Format: `YYYY-MM-DD: symptom -> cause -> fix`
   14% of glyph height for outline/shadow, and falls back to the OCR box when under half the frames are plausible.
   build-props adds no PAD to a tightened track and blurs `blurBox` for on-screen items. Trash job: 163 of 168 boxes shrunk.
 - Busy backgrounds with the caption's color (white text over a colorful trash pile) stay at the OCR box: safe side.
+
+## 2026-12-01: shirt print text merged into burned-in caption track (track_burned_subs.py, detect_onscreen_text.py)
+- Symptom: a printed T-shirt ("UC Santa Cruz") just above the caption band produced a false cue at 0.0-0.5 s and
+  merged into 8 caption cues, giving boxes up to 0.23 tall; detect_onscreen_text flagged one shirt fragment as a
+  `label` with `translate: true`.
+- Cause: OCR lines of scene text that overlap or touch the caption band are grouped with the caption line.
+- Fix (manual, job 2026-12-01-01-43_the-writing-in-this-movie-pulp-fiction): drop cues whose text is not speech,
+  re-OCR merged cues and keep only the caption line's box, set shirt fragments to `translate: false`, then re-run
+  tighten_text_boxes.py. Re-running the track or detection loses these fixes; redo them.
+
+## 2026-12-01 old caption not blurred at 49 s (v1 rejected by owner)
+- Symptom: "a filthy animal." stayed readable for about a second; the other cues were fine.
+- Cause: a hole in `burned_in_track.json` (OCR missed the cue and the manual cleanup of shirt-print cues removed the neighbor), so no blur box
+  existed for 48.0-49.25. Nothing in the pipeline checked the render for readable old text.
+- Fix: patch the track by hand (log it) and run `tools/pipeline/check_blur_coverage.py <J> --video <blur-only render>` after every track change:
+  it OCRs the caption band at 4 fps and prints HOLE time ranges. Scene text in the band (shirt print "UNIVERSITY OF CA") shows up as false hits at
+  low confidence; confirm by looking at the frame. Blur-only render takes about 2 min for 58 s at 720x1280.

@@ -34,7 +34,7 @@ export const DubbedVideo: React.FC<DubbedVideoProps> = (props) => {
         </AbsoluteFill>
       )}
       <BlurPatch regions={blurBoxes} videoSrc={videoSrc || null} blurPx={props.blurPx ?? 28} />
-      {showSubtitles ? <SubtitleLayer cues={props.subtitles} style={props.style} blurRegion={blurRegion} fontFamily={fontFamily} language={props.language} /> : null}
+      {showSubtitles ? <SubtitleLayer cues={props.subtitles} style={props.style} blurRegion={blurRegion} anchor={props.subtitleAnchor ?? null} fontFamily={fontFamily} language={props.language} /> : null}
       {onscreen.length ? <OnscreenTextLayer items={onscreen} style={props.style} fontFamily={fontFamily} language={props.language} /> : null}
       {dubAudio ? <AudioMix audio={props.audio} /> : null}
     </AbsoluteFill>

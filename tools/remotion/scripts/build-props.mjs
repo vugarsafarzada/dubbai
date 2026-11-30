@@ -169,6 +169,7 @@ if (style.fontSource === 'local') {
 const blurPx = Number.isFinite(Number(settings.burnedInBlurPx)) ? Number(settings.burnedInBlurPx) : 28;
 let blurRegion = null;
 let blurTrack = null;
+let subtitleAnchor = null; // where new cues are centered: median center of the old caption boxes
 if (wantsSubs) {
   const regionFile = path.join(jobDir, 'subtitles', 'burned_in_region.json');
   const br = readJson(regionFile, 'burned_in_region.json (run the subtitle_region stage; write {"detected": false} if the video has no subtitles)');
@@ -199,6 +200,22 @@ if (wantsSubs) {
           h: round3(Math.min(1, c.box.y + c.box.h + PAD) - y),
         };
       });
+    }
+    if (blurTrack?.length) {
+      // Duration weighted median of the box centers (robust against a stray tall box).
+      const wmedian = (items) => {
+        const sorted = items.sort((a, b) => a[0] - b[0]);
+        const half = sorted.reduce((t, i) => t + i[1], 0) / 2;
+        let acc = 0;
+        for (const [v, wt] of sorted) {
+          acc += wt;
+          if (acc >= half) return v;
+        }
+        return sorted[sorted.length - 1][0];
+      };
+      const cx = wmedian(blurTrack.map((c) => [c.x + c.w / 2, Math.max(0.001, c.end - c.start)]));
+      const cy = wmedian(blurTrack.map((c) => [c.y + c.h / 2, Math.max(0.001, c.end - c.start)]));
+      subtitleAnchor = { x: round3(cx), y: round3(cy) };
     }
     blurRegion = { x: r.x, y: r.y, w: r.w, h: r.h };
   }
@@ -320,6 +337,7 @@ const props = {
   subtitles,
   style,
   blurRegion,
+  subtitleAnchor,
   blurTrack,
   blurPx,
   onscreenText,
