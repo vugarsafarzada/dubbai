@@ -62,7 +62,7 @@ async function renderHome() {
     h('a', { class: `btn btn-sm${j.status !== 'done' ? ' btn-accent' : ''}`, href: `#/job/${encodeURIComponent(j.id)}`, 'data-icon': j.status !== 'done' ? 'play' : 'arrow-right' }, j.status !== 'done' ? 'Continue' : 'Open'));
   main.append(
     h('div', { class: 'page-head' },
-      h('div', {}, h('h1', {}, 'Overview'), h('div', { class: 'sub' }, 'Your dubbing jobs. Unfinished jobs are marked in orange, open one to continue it.')),
+      h('div', {}, h('h1', {}, 'Overview'), h('div', { class: 'sub' }, 'Your dubbing jobs. Unfinished jobs are highlighted, open one to continue it.')),
       h('a', { class: 'btn btn-accent', href: '#/new', 'data-icon': 'plus' }, 'New job')),
     h('div', { class: 'stack' },
       h('div', { class: 'card' }, h('h2', {}, `Unfinished (${unfinished.length})`),
@@ -440,7 +440,7 @@ async function renderJob(id) {
   async function openRemotion() {
     if (!state.hasProps) return toast('This job has no render/props.json yet. The render stage creates it; ask the chef to prepare the render first.', true);
     const tab = window.open('about:blank', '_blank');
-    if (tab) tab.document.write('<body style="background:#f4fbfa;color:#17302f;font:16px sans-serif;padding:40px">Starting Remotion Studio...</body>');
+    if (tab) tab.document.write('<body style="background:#2a0f2e;color:#f3fff0;font:16px sans-serif;padding:40px">Starting Remotion Studio...</body>');
     remotionBtn.disabled = true; remotionBtn.textContent = 'Starting Remotion...';
     try {
       const r = await api('POST', '/api/remotion', { jobId: id });

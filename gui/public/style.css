@@ -1,25 +1,24 @@
 :root {
-  /* Palette: #ff9f1c #ffbf69 #ffffff #cbf3f0 #2ec4b6  (light theme)
-     Text and the text-highlight teal are darker shades derived from the palette:
-     #2ec4b6 and #ff9f1c are too light for small text on white. */
-  --bg: #f4fbfa;                /* page, inputs (tint of #cbf3f0) */
-  --sidebar: #cbf3f0;
-  --panel: #ffffff;
-  --panel-2: #cbf3f0;
-  --muted: #5a7076;
-  --text: #17302f;
-  --accent: #12857a;            /* #2ec4b6 darkened for text on white */
-  --accent-fill: #ff9f1c;       /* primary buttons */
-  --accent-fill-hover: #ffbf69;
-  --on-accent: #17302f;         /* text on accent-fill */
-  --accent-deep: #2ec4b6;
-  --line: rgba(23, 48, 47, 0.11);
-  --line-strong: rgba(23, 48, 47, 0.22);
-  --soft: rgba(46, 196, 182, 0.10);
-  --accent-soft: rgba(255, 159, 28, 0.14);
+  /* Palette: #3c1642 #086375 #1dd3b0 #affc41 #b2ff9e  (dark theme, flat colors only, never gradients)
+     Page/sidebar are darker shades of #3c1642; text tints are derived from #b2ff9e and #3c1642. */
+  --bg: #2a0f2e;
+  --sidebar: #210b25;
+  --panel: #3c1642;
+  --panel-2: #086375;
+  --muted: #c7b1cb;
+  --text: #f3fff0;
+  --accent: #1dd3b0;            /* highlights on dark */
+  --accent-fill: #1dd3b0;       /* primary buttons */
+  --accent-fill-hover: #affc41;
+  --on-accent: #2a0f2e;         /* text on accent-fill */
+  --accent-deep: #086375;
+  --line: rgba(178, 255, 158, 0.12);
+  --line-strong: rgba(178, 255, 158, 0.26);
+  --soft: rgba(178, 255, 158, 0.06);
+  --accent-soft: rgba(29, 211, 176, 0.14);
   --radius: 10px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color-scheme: light;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -60,7 +59,7 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
   display: block; text-decoration: none; padding: 9px 10px 10px; border-radius: 9px; background: var(--soft);
   border: 1px solid transparent; border-left: 3px solid transparent;
 }
-.job-item:hover { background: rgba(255, 255, 255, 0.6); }
+.job-item:hover { background: rgba(178, 255, 158, 0.07); }
 .job-item.active { background: var(--panel); border-color: var(--line-strong); }
 .job-item.unfinished { border-left-color: var(--accent); }
 .job-item .name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -89,7 +88,7 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
 .btn-accent { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
 .btn-accent:hover { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
 .btn-light { background: var(--text); color: var(--bg); border-color: var(--text); }
-.btn-light:hover { background: #2a4746; }
+.btn-light:hover { background: #ffffff; }
 .btn-sm { padding: 4px 9px; font-size: 12.5px; }
 .btn-block { width: 100%; }
 .btn-danger:hover { border-color: var(--accent); color: var(--accent); }
@@ -113,7 +112,7 @@ textarea { resize: vertical; }
 .check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text); }
 
 /* ---------- progress, chips ---------- */
-.bar { height: 6px; background: rgba(23, 48, 47, 0.1); border-radius: 99px; overflow: hidden; }
+.bar { height: 6px; background: rgba(178, 255, 158, 0.14); border-radius: 99px; overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--accent-fill); border-radius: 99px; transition: width 0.4s ease; }
 .bar.big { height: 12px; }
 .chip {
@@ -168,7 +167,7 @@ td input, td select { width: 100%; padding: 5px 7px; }
 .out video { width: 100%; max-height: 420px; background: #000; border-radius: 6px; margin-top: 10px; display: block; }
 
 /* sticky output player at the top of the job screen */
-.player-card { position: sticky; top: 0; z-index: 5; box-shadow: 0 10px 28px rgba(23, 48, 47, 0.16); display: flex; flex-direction: column; gap: 10px; }
+.player-card { position: sticky; top: 0; z-index: 5; box-shadow: 0 10px 28px rgba(12, 3, 14, 0.5); display: flex; flex-direction: column; gap: 10px; }
 .player-card > h2 { margin: 0; }
 .player-card.empty-player { position: static; box-shadow: none; }
 /* mask the strip above the stuck card so scrolled content never shows over its top edge */
@@ -193,7 +192,7 @@ td input, td select { width: 100%; padding: 5px 7px; }
   .job-layout { grid-template-columns: 1fr; }
   .chat-col { position: static; height: 620px; }
 }
-.notice { border-radius: 9px; padding: 10px 12px; background: var(--accent-soft); border: 1px solid rgba(255, 159, 28, 0.6); font-size: 13px; }
+.notice { border-radius: 9px; padding: 10px 12px; background: var(--accent-soft); border: 1px solid rgba(29, 211, 176, 0.5); font-size: 13px; }
 .notice.plain { background: var(--soft); border-color: var(--line-strong); }
 
 /* ---------- chat ---------- */
@@ -208,7 +207,7 @@ td input, td select { width: 100%; padding: 5px 7px; }
 .msg pre { background: var(--sidebar); padding: 8px 10px; border-radius: 6px; overflow-x: auto; font-size: 12px; margin: 6px 0; white-space: pre; }
 .msg p { margin: 0 0 6px; } .msg p:last-child { margin-bottom: 0; }
 .msg ul { margin: 4px 0; padding-left: 18px; }
-.msg code { background: rgba(46, 196, 182, 0.16); padding: 0 4px; border-radius: 4px; }
+.msg code { background: rgba(178, 255, 158, 0.12); padding: 0 4px; border-radius: 4px; }
 .msg pre code { background: none; padding: 0; }
 .tools { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
 .tool { font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -263,7 +262,7 @@ td input, td select { width: 100%; padding: 5px 7px; }
 .font-picker { position: relative; }
 .font-menu {
   position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; max-height: 340px; overflow-y: auto;
-  background: var(--bg); border: 1px solid var(--line-strong); border-radius: 9px; padding: 6px; box-shadow: 0 12px 30px rgba(23, 48, 47, 0.18); min-width: 300px;
+  background: var(--bg); border: 1px solid var(--line-strong); border-radius: 9px; padding: 6px; box-shadow: 0 12px 30px rgba(12, 3, 14, 0.5); min-width: 300px;
 }
 .font-menu .grp { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); padding: 6px 8px 2px; }
 .font-opt { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
@@ -290,7 +289,7 @@ legend label { display: inline-flex; gap: 6px; align-items: center; cursor: poin
 
 /* ---------- toasts ---------- */
 #toasts { position: fixed; bottom: 18px; right: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 100; }
-.toast { background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 9px; font-weight: 550; box-shadow: 0 8px 24px rgba(23, 48, 47, 0.25); max-width: 420px; }
+.toast { background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 9px; font-weight: 550; box-shadow: 0 8px 24px rgba(12, 3, 14, 0.5); max-width: 420px; }
 .toast.err { background: var(--accent-fill); color: var(--on-accent); }
 
 @media (max-width: 760px) {
@@ -301,8 +300,8 @@ legend label { display: inline-flex; gap: 6px; align-items: center; cursor: poin
 .field > .seg { align-self: flex-start; }
 
 /* ---------- modal ---------- */
-.modal-overlay { position: fixed; inset: 0; background: rgba(23, 48, 47, 0.4); display: grid; place-items: center; z-index: 100; padding: 16px; }
-.modal { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px; padding: 22px; width: min(460px, 100%); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px rgba(23, 48, 47, 0.25); }
+.modal-overlay { position: fixed; inset: 0; background: rgba(16, 4, 18, 0.7); display: grid; place-items: center; z-index: 100; padding: 16px; }
+.modal { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px; padding: 22px; width: min(460px, 100%); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px rgba(12, 3, 14, 0.5); }
 .modal h2 { margin: 0; font-size: 18px; }
 .modal p { margin: 0; line-height: 1.5; }
 .modal .small { font-size: 12.5px; }
