@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Renders output/<JOB_ID>/vN.mp4 with the DubbedVideo composition and registers it as a version.
 // Usage: node tools/remotion/scripts/render.mjs <JOB_ID> [--notes "..."] [--rebuild] [--crf 18] [--concurrency N]
-// Exit codes: 0 ok, 1 error, 3 style cannot cover burned-in subtitles (from build-props).
+// Exit codes: 0 ok, 1 error.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -52,7 +52,6 @@ const publicDir = path.join(jobDir, 'render', 'public');
 if (rebuild || !fs.existsSync(propsFile)) {
   const r = spawnSync('node', [path.join(REMOTION_DIR, 'scripts', 'build-props.mjs'), jobId], { stdio: 'inherit' });
   if (r.status !== 0) {
-    if (r.status === 3) logJob(jobId, 'Render blocked: chosen subtitle style cannot cover burned-in subtitles, user must pick another style');
     process.exit(r.status ?? 1);
   }
 } else {
@@ -103,7 +102,7 @@ if (r.status !== 0 || !fs.existsSync(outAbs)) {
   fail(`remotion render failed (exit ${r.status})`);
 }
 
-const defaultNotes = `mode=${props.mode}, style=${props.style?.id ?? '?'}, cues=${props.subtitles?.length ?? 0}, dubClips=${props.audio?.clips?.length ?? 0}${props.coverRegion ? ', burned-in cover' : ''}`;
+const defaultNotes = `mode=${props.mode}, style=${props.style?.id ?? '?'}, cues=${props.subtitles?.length ?? 0}, dubClips=${props.audio?.clips?.length ?? 0}${(props.blurRegion ?? props.coverRegion) ? ', burned-in blur' : ''}`;
 const notes = opt('--notes') ?? defaultNotes;
 dubbai(['version', jobId, file, notes], { quiet: true });
 logJob(jobId, `Render done in ${secs}s: ${outRel}`);

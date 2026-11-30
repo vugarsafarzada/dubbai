@@ -42,6 +42,21 @@ const loadGoogleFont = async (family: string, weight: number): Promise<string> =
   return loaded.fontFamily;
 };
 
+const loadCssFont = async (url: string, family: string, weight: number): Promise<string> => {
+  await new Promise<void>((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = url;
+    link.onload = () => resolve();
+    link.onerror = () => reject(new Error(`Could not load font stylesheet ${url}`));
+    document.head.appendChild(link);
+  });
+  // Waits for the actual font files (latin-ext sample text pulls that subset) and checks the face exists.
+  const faces = await document.fonts.load(`${weight} 32px "${family}"`, 'əğıöşüçİ');
+  if (!faces.length) throw new Error(`fontCssUrl loaded but family "${family}" weight ${weight} is not in it`);
+  return family;
+};
+
 export const loadStyleFont = async (style: SubtitleStyle, fontSrc: string | null): Promise<string> => {
   if (style.fontSource === 'local') {
     const src = fontSrc ?? (style.fontFile ? `fonts/${style.fontFile}` : null);
@@ -55,6 +70,7 @@ export const loadStyleFont = async (style: SubtitleStyle, fontSrc: string | null
     await document.fonts.load(`${style.fontWeight} 32px "${style.fontFamily}"`, 'əğıöşüç');
     return style.fontFamily;
   }
+  if (style.fontCssUrl) return loadCssFont(style.fontCssUrl, style.fontFamily, style.fontWeight);
   return loadGoogleFont(style.fontFamily, style.fontWeight);
 };
 
@@ -81,7 +97,7 @@ export const useStyleFont = (style: SubtitleStyle, fontSrc: string | null): stri
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [style.fontFamily, style.fontSource, style.fontFile, style.fontWeight, fontSrc]);
+  }, [style.fontFamily, style.fontSource, style.fontFile, style.fontWeight, style.fontCssUrl, fontSrc]);
 
   return `"${family}", "Noto Sans", "Helvetica Neue", Arial, sans-serif`;
 };

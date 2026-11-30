@@ -1,6 +1,7 @@
-// Style driven subtitle layer + burned-in subtitle cover box.
+// Style driven subtitle layer + burned-in subtitle blur.
 import React, { useMemo } from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { Video } from '@remotion/media';
 import { useStyleFont } from './fonts';
 import type { Cue, Region, SubtitleStyle } from './schema';
 
@@ -96,42 +97,83 @@ const coverTextArea = (r: Region, style: SubtitleStyle, width: number, height: n
     : { ...base, top: r.y * height, bottom: 0, justifyContent: 'flex-start', paddingTop: inset };
 };
 
+
+const FEATHER = 0.006; // soft edge radius, fraction of the frame height
+
+/**
+ * A blurred, muted copy of the source video, aligned with the frame, visible only inside the region
+ * (solid core = padded region, soft ramp of FEATHER outside it). The blur is applied to the full-frame copy
+ * and then masked, so the blur never fades to transparent at the region border.
+ * blurPx is defined at 1080p height and scaled by height / 1080.
+ */
+type BlurCue = Region & { start: number; end: number };
+
+const BlurPatch: React.FC<{ regions: Region[]; videoSrc: string | null; blurPx: number }> = ({ regions, videoSrc, blurPx }) => {
+  const { width, height } = useVideoConfig();
+  if (!videoSrc || regions.length === 0) return null;
+  const f = FEATHER * height;
+  // Soft white rectangles on black as an SVG alpha mask (union of all active boxes).
+  const rects = regions
+    .map((r) => `<rect x='${r.x * width}' y='${r.y * height}' width='${r.w * width}' height='${r.h * height}' rx='${f}' fill='white'/>`)
+    .join('');
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}' viewBox='0 0 ${width} ${height}'>` +
+    `<defs><filter id='b' x='-20%' y='-20%' width='140%' height='140%'><feGaussianBlur stdDeviation='${f / 2}'/></filter></defs>` +
+    `<g filter='url(#b)'>${rects}</g></svg>`;
+  const url = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+  const mask: React.CSSProperties = {
+    WebkitMaskImage: url,
+    maskImage: url,
+    WebkitMaskSize: '100% 100%',
+    maskSize: '100% 100%',
+    WebkitMaskRepeat: 'no-repeat',
+    maskRepeat: 'no-repeat',
+  };
+  const scale = height / 1080;
+  return (
+    <AbsoluteFill data-blur="burned-in" style={mask}>
+      <AbsoluteFill style={{ filter: `blur(${blurPx * scale}px)` }}>
+        <Video src={staticFile(videoSrc)} muted objectFit="contain" style={{ width: '100%', height: '100%' }} />
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
 const alignToFlex ={ left: 'flex-start', center: 'center', right: 'flex-end' } as const;
 
 export const SubtitleLayer: React.FC<{
   cues: Cue[];
   style: SubtitleStyle;
-  coverRegion: Region | null;
+  blurRegion: Region | null;
+  videoSrc: string | null;
+  blurTrack: BlurCue[] | null;
+  blurPx: number;
   fontSrc: string | null;
   language: string | null;
-}> = ({ cues, style, coverRegion, fontSrc, language }) => {
+}> = ({ cues, style, blurRegion, videoSrc, blurTrack, blurPx, fontSrc, language }) => {
   const { width, height } = useVideoConfig();
   const fontFamily = useStyleFont(style, fontSrc);
   const active = useActiveCues(cues);
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const tNow = frame / fps;
+  const trackBoxes: Region[] = blurTrack ? blurTrack.filter((c) => tNow >= c.start && tNow < c.end) : [];
   const tStyle = textStyle(style, fontFamily, height, width);
 
-  if (coverRegion) {
-    const r = padRegion(coverRegion);
-    const scale = height / 1080;
-    const rect: React.CSSProperties = {
-      position: 'absolute',
-      left: r.x * width,
-      top: r.y * height,
-      width: r.w * width,
-      height: r.h * height,
-    };
+  if (blurRegion) {
+    const r = padRegion(blurRegion);
     return (
       <AbsoluteFill>
-        {/* Opaque for the WHOLE duration: old burned-in text must never be visible. */}
-        <div
-          data-cover="burned-in"
-          style={{ ...rect, backgroundColor: style.background.color, borderRadius: style.background.radiusPx * scale }}
-        />
+        {/* Blurred for the WHOLE duration: old burned-in text must never be readable. No box behind the new text. */}
+        {blurTrack ? (
+          <BlurPatch regions={trackBoxes} videoSrc={videoSrc} blurPx={blurPx} />
+        ) : (
+          <BlurPatch regions={[r]} videoSrc={videoSrc} blurPx={blurPx} />
+        )}
         <div style={coverTextArea(r, style, width, height)}>
           {active.map((cue) => (
             <div key={cue.id} style={{ maxWidth: '100%' }}>
-              {/* Same background color as the cover box, so overflow (long text) still sits on a solid box. */}
-              <CueText cue={cue} lang={language} style={{ ...tStyle, backgroundColor: style.background.color }} />
+              <CueText cue={cue} lang={language} style={tStyle} />
             </div>
           ))}
         </div>

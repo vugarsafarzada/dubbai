@@ -1,7 +1,7 @@
 # DubbAI Remotion (render engine)
 
 Renders `output/<JOB_ID>/vN.mp4` from a job folder: source video + translated subtitles (style driven,
-with a cover box over burned-in subtitles) + dub audio mix (ambient, ducked original vocals, TTS clips).
+with old burned-in captions hidden by a tracked blur) + dub audio mix (ambient, ducked original vocals, TTS clips).
 Owner agent: `remotion-engineer`. Read `LESSONS.md` before changing anything.
 
 Versions (pinned exactly, all Remotion packages on the same version):
@@ -37,7 +37,7 @@ Exit codes (both scripts):
 |---|---|
 | 0 | ok |
 | 1 | missing or invalid input (message names the file and the stage that should produce it), or render failed |
-| 3 | burned-in subtitles detected but the chosen style cannot cover them. Chef must stop and ask the user to pick another style (clean-box, bold-accent) or edit this one, then update `kickoff.subtitleStyle` and run again with `--rebuild`. |
+| 3 | (retired) the old "style cannot cover burned-in subtitles" gate no longer exists; any style works with the blur. `canCoverBurnedIn` in a style is ignored. |
 
 ## Studio (preview / editor)
 
@@ -60,11 +60,12 @@ shows a placeholder with a sample Azerbaijani cue. Port 3123 = `assets/settings.
 | `progress/<id>/translation/translation.<lang>.json` | all | cue text = `subtitle` (fallback `target`); em dashes are replaced with `-` |
 | `assets/subtitle-styles/<style>.json` | all | full JSON goes into props |
 | `assets/fonts/<fontFile>` | local font styles | |
+| `progress/<id>/subtitles/burned_in_track.json` | subtitle, both | optional. Per old caption `{start,end,box}`; becomes `blurTrack` (times +-0.12 s, box +1% each side). Missing: the static region is blurred for the whole video |
 | `progress/<id>/subtitles/burned_in_region.json` | subtitle, both | required. Write `{"detected": false}` when there are no burned-in subtitles |
 | `progress/<id>/audio/vocals.wav`, `ambient.wav` | voiceover, both | demucs stems |
 | `progress/<id>/voices/voice_assignments.json` | voiceover, both | optional per speaker `volumeDb` (default 0) |
 | `progress/<id>/voices/tts/<segment_id>.mp3\|.wav\|.m4a` | voiceover, both | one clip per translation segment; real duration via ffprobe |
-| `assets/settings.json` | voiceover, both | `originalVocalsDuckDb` (-20), `originalVocalsGapDb` (-8), `ambientDb` (0) |
+| `assets/settings.json` | all | `originalVocalsDuckDb` (-20), `originalVocalsGapDb` (-8), `ambientDb` (0), `burnedInBlurPx` (28, px at 1080p, subtitle/both) |
 
 It writes `progress/<id>/render/props.json` and rebuilds `progress/<id>/render/public/`.
 
@@ -88,7 +89,9 @@ Schema: `src/schema.ts` (zod). All media paths are relative to the public dir an
   "language": "az",                        // kickoff.targetLanguage, sets lang= for correct casing (i -> İ)
   "subtitles": [ { "id": "s0001", "start": 0.4, "end": 2.0, "text": "Salam qardaş, necəsən?", "speaker": "SPK1" } ],
   "style": { /* full assets/subtitle-styles/<id>.json */ },
-  "coverRegion": { "x": 0.38, "y": 0.87, "w": 0.24, "h": 0.07 } | null,  // normalized, from burned_in_region.json
+  "blurRegion": { "x": 0.38, "y": 0.87, "w": 0.24, "h": 0.07 } | null,  // normalized, from burned_in_region.json; also the placement band of the new text (old name coverRegion still read)
+  "blurTrack": [ { "start": 1.13, "end": 3.62, "x": 0.3, "y": 0.69, "w": 0.4, "h": 0.07 } ] | null,  // from burned_in_track.json; null = blur blurRegion all the time
+  "blurPx": 28,                            // settings.burnedInBlurPx, at 1080p height (scaled by height/1080)
   "fontSrc": "fonts/MyFont.ttf" | null,    // local fonts only
   "audio": {
     "ambientSrc": "audio/ambient.wav" | null,
@@ -101,7 +104,7 @@ Schema: `src/schema.ts` (zod). All media paths are relative to the public dir an
 }
 ```
 
-`clips[].end` = start + real clip duration (not the segment end). `coverRegion` is always `null` in voiceover mode.
+`clips[].end` = start + real clip duration (not the segment end). `blurRegion` is always `null` in voiceover mode.
 
 ## Rendering rules
 
@@ -115,10 +118,18 @@ Subtitles (mode `subtitle` / `both`):
   `fontSrc` with `@remotion/fonts`. Rendering waits for the font (`useDelayRender`); an unknown family fails the render with a clear error.
 - `lang` = `language` so `textTransform: uppercase` follows Azerbaijani rules.
 
-Burned-in cover (`coverRegion` set):
-- An opaque box in `style.background.color` covers the region padded by 2% of width/height on each side, for EVERY frame (also between cues).
-- Cue text is horizontally centered on the region; text width = max(region width, `maxWidthPct`), clamped to the frame.
+Burned-in blur (`blurRegion` set):
+- A blurred, muted second copy of the source video (full frame, `filter: blur(blurPx*height/1080)`) is masked by a soft-edged SVG alpha mask
+  (union of rounded rects, feather about 0.6% of height) and drawn over the frame. No tinted or opaque box is drawn behind the new text.
+- With `blurTrack`: only the boxes of the old captions active at the current time are blurred (nothing between captions). Without it: the padded
+  (2%) `blurRegion` is blurred for every frame.
+- Cue text is horizontally centered on `blurRegion`; text width = max(region width, `maxWidthPct`), clamped to the frame.
   One line is vertically centered in the region; more lines grow upward for regions in the lower half (downward for the upper half).
+- Style box (e.g. clean-box) is drawn by the style itself, per line, as for any subtitle.
+
+Fonts: `fontSource: "google"` with optional `fontCssUrl` (a `https://fonts.googleapis.com/css2?...` URL from the fonts.google.com embed code).
+When `fontCssUrl` is set the stylesheet is injected and the render waits until `document.fonts.load` confirms `fontFamily` + weight
+(latin-ext sample text); otherwise the family is looked up in `@remotion/google-fonts`.
 
 Audio:
 - `subtitle`: the video plays with its original soundtrack, untouched (verified: same RMS/peak as the source).
@@ -135,7 +146,7 @@ src/index.ts          registerRoot
 src/Root.tsx          Composition DubbedVideo + calculateMetadata
 src/schema.ts         zod props schema + studio defaults
 src/DubbedVideo.tsx   video + layers by mode
-src/Subtitles.tsx     subtitle layer + cover box
+src/Subtitles.tsx     subtitle layer + burned-in blur
 src/fonts.ts          google/local font loading with delayRender
 src/AudioMix.tsx      ambient, ducked vocals, dub clips
 scripts/build-props.mjs, scripts/render.mjs

@@ -45,3 +45,14 @@ Newest at the bottom. Format: problem, cause, fix.
 10. **Studio serves public files under `window.remotion_staticBase` (`/static-<hash>/...`), not `/public/`.** When curling
     the studio to check media, read the base from the HTML first; `/public/...` returns the SPA HTML with status 200.
 - 2026-11-30: headless Chrome `--screenshot` of Remotion Studio never finishes (the studio keeps a live connection, virtual time never settles) -> do visual QA on rendered frames with ffmpeg instead; check studio health with HTTP (page 200, `/public/<file>` 200).
+- 2026-11-30: first `remotion render` died with "Timed out after 25000 ms while trying to connect to the browser" right after bundling (transient Chrome cold start); an immediate rerun succeeded. AV1 source (opus audio) decodes fine through the render, no H.264 copy needed.
+
+## 2026-11-30 burned-in blur (replaces the opaque cover box)
+
+- Owner decision: hide old captions with a blur, not a box. Works in headless Chrome: a second `<Video muted>` from `@remotion/media` wrapped in a div with
+  `filter: blur()`, and the outer div masked by `mask-image`. The blur must be applied to the FULL frame copy and then masked (blurring a clipped rect fades to transparent at its border).
+- A moving set of boxes needs only ONE blurred video copy; build the mask as an SVG data URI (white rounded rects + feGaussianBlur) per frame. Chrome renders it correctly as mask-image; no per-cue Video mounts (no decoder flicker).
+- 28 px at 1080p (about 21 px at 1280 high) makes bold 5% caps words unreadable (Apple Vision OCR returns nothing on the blurred crop). Do not zoom the copy (scale shifts it off the original, leaks at feathered edges).
+- Check blur only frames with `remotion still ... --props <props with subtitles: []>` in the job tmp folder; v-frames always show the new cue on top and the new cues may cover the whole video (no gap frames).
+- The old-caption OCR band is not enough: `remotion still` needs the same `--public-dir`, and re-running render after an earlier render creates the next version (v2 static, v3 tracked here), never an overwrite.
+- fontCssUrl: inject `<link rel=stylesheet>`, wait onload, then `document.fonts.load(weight + " 32px family", "əğıöşüçİ")`; empty result means family/weight missing from the CSS.

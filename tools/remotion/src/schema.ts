@@ -9,6 +9,7 @@ export const styleSchema = z.object({
   description: z.string().optional(),
   fontFamily: z.string(),
   fontSource: z.enum(['google', 'local']),
+  fontCssUrl: z.string().optional(), // https://fonts.googleapis.com/css2?family=...; when set it is loaded instead of the package lookup
   fontFile: z.string().optional(),
   fontWeight: z.number().min(100).max(900),
   fontSizePct: z.number().positive(),
@@ -32,7 +33,7 @@ export const styleSchema = z.object({
     align: z.enum(['left', 'center', 'right']),
   }),
   maxLines: z.number().int().positive(),
-  canCoverBurnedIn: z.boolean(),
+  canCoverBurnedIn: z.boolean().optional(), // deprecated, ignored
 });
 
 export const cueSchema = z.object({
@@ -70,7 +71,12 @@ export const dubbedVideoSchema = z.object({
   language: z.string().nullable(),
   subtitles: z.array(cueSchema),
   style: styleSchema,
-  coverRegion: regionSchema.nullable(),
+  blurRegion: regionSchema.nullable().optional(),
+  // Per old caption boxes with times (burned_in_track.json). null/absent: blur the static blurRegion all the time.
+  blurTrack: z.array(regionSchema.extend({ start: z.number(), end: z.number() })).nullable().optional(),
+  coverRegion: regionSchema.nullable().optional(), // deprecated alias of blurRegion (old props.json)
+  // Blur radius in px at 1080p height (assets/settings.json burnedInBlurPx); scaled by height / 1080 when drawn.
+  blurPx: z.number().min(0).optional(),
   // Public path of the local font file (style.fontSource "local"), set by build-props. null for Google fonts.
   fontSrc: z.string().nullable(),
   audio: z.object({
@@ -118,7 +124,8 @@ export const defaultProps: DubbedVideoProps = {
     maxLines: 2,
     canCoverBurnedIn: true,
   },
-  coverRegion: null,
+  blurRegion: null,
+  blurPx: 28,
   fontSrc: null,
   audio: { ambientSrc: null, originalVocalsSrc: null, duckDb: -20, gapDb: -8, ambientDb: 0, clips: [] },
 };

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds progress/<JOB_ID>/render/props.json and render/public/ (symlinks) for the DubbedVideo composition.
 // Usage: node tools/remotion/scripts/build-props.mjs <JOB_ID>
-// Exit codes: 0 ok, 1 missing/invalid input, 3 burned-in subtitles detected but the chosen style cannot cover them.
+// Exit codes: 0 ok, 1 missing/invalid input.
 // Contract: docs/CONVENTIONS.md and tools/remotion/README.md
 
 import fs from 'node:fs';
@@ -153,8 +153,10 @@ if (style.fontSource === 'local') {
   fontFile = requireFile(path.join(ROOT, 'assets', 'fonts', style.fontFile), `font file of style ${styleId}`);
 }
 
-// Burned-in subtitles
-let coverRegion = null;
+// Burned-in subtitles (hidden with a blur; strength at 1080p height, scaled when drawn)
+const blurPx = Number.isFinite(Number(settings.burnedInBlurPx)) ? Number(settings.burnedInBlurPx) : 28;
+let blurRegion = null;
+let blurTrack = null;
 if (wantsSubs) {
   const regionFile = path.join(jobDir, 'subtitles', 'burned_in_region.json');
   const br = readJson(regionFile, 'burned_in_region.json (run the subtitle_region stage; write {"detected": false} if the video has no subtitles)');
@@ -163,18 +165,27 @@ if (wantsSubs) {
     for (const key of ['x', 'y', 'w', 'h']) {
       if (!Number.isFinite(r[key]) || r[key] < 0 || r[key] > 1) fail(`burned_in_region.json region.${key} must be 0..1, got ${r[key]}`);
     }
-    const solid = style.background?.enabled && style.background?.opacity >= 0.95;
-    if (!style.canCoverBurnedIn || !solid) {
-      console.error(
-        `build-props: STYLE CANNOT COVER BURNED-IN SUBTITLES. This video already has subtitles (burned_in_region.json detected: true, ` +
-          `confidence ${br.confidence ?? '?'}), but style "${styleId}" cannot hide them ` +
-          `(canCoverBurnedIn=${style.canCoverBurnedIn}, background enabled=${style.background?.enabled}, opacity=${style.background?.opacity}). ` +
-          `Chef: stop and ask the user to pick another style with a solid box (for example clean-box or bold-accent) or edit this one, ` +
-          `then update kickoff.subtitleStyle and run again.`,
-      );
-      process.exit(3);
+    // Any style works: the old captions are hidden with a blur (canCoverBurnedIn is ignored).
+    // Dynamic blur: follow the old captions (burned_in_track.json). Missing file -> static blurRegion for the whole video.
+    const trackFile = path.join(jobDir, 'subtitles', 'burned_in_track.json');
+    if (fs.existsSync(trackFile)) {
+      const tr = readJson(trackFile, 'burned_in_track.json');
+      const EXT = 0.12; // seconds added on both ends of each old caption
+      const PAD = 0.01; // extra box padding (fraction of width/height) on each side
+      blurTrack = (tr.cues ?? []).map((c) => {
+        const x = Math.max(0, c.box.x - PAD);
+        const y = Math.max(0, c.box.y - PAD);
+        return {
+          start: round3(Math.max(0, c.start - EXT)),
+          end: round3(Math.min(durationInSeconds, c.end + EXT)),
+          x: round3(x),
+          y: round3(y),
+          w: round3(Math.min(1, c.box.x + c.box.w + PAD) - x),
+          h: round3(Math.min(1, c.box.y + c.box.h + PAD) - y),
+        };
+      });
     }
-    coverRegion = { x: r.x, y: r.y, w: r.w, h: r.h };
+    blurRegion = { x: r.x, y: r.y, w: r.w, h: r.h };
   }
 }
 
@@ -249,7 +260,9 @@ const props = {
   language: lang,
   subtitles,
   style,
-  coverRegion,
+  blurRegion,
+  blurTrack,
+  blurPx,
   fontSrc,
   audio,
 };
@@ -258,7 +271,7 @@ fs.writeFileSync(propsFile, JSON.stringify(props, null, 2) + '\n');
 
 const summary =
   `Props built: ${width}x${height} ${fps}fps ${durationInSeconds}s, mode=${mode}, style=${styleId}, ` +
-  `cues=${subtitles.length}, cover=${coverRegion ? 'yes' : 'no'}, dubClips=${audio.clips.length}` +
+  `cues=${subtitles.length}, blur=${blurRegion ? blurPx + 'px' + (blurTrack ? ` (track ${blurTrack.length} cues)` : ' (static)') : 'no'}, dubClips=${audio.clips.length}` +
   (warnings.length ? `, warnings=${warnings.length}` : '');
 console.log(summary);
 console.log(rel(propsFile));
