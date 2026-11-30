@@ -78,12 +78,21 @@ def main(job, args):
     langs = [x.strip() for x in args.languages.split(",")] if args.languages else None
     results, violations = [], []
     for c in cues:
-        t = (c["start"] + c["end"]) / 2
-        shot = shot_dir / f"{c['id']}.png"
-        run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{t:.3f}", "-i", video,
-             "-frames:v", "1", shot], "ffmpeg frame grab")
         ct = tokens(c["text"])
-        hits = [b for b in ocr_frame(shot, langs) if b["conf"] >= 0.3 and line_matches(b["text"], ct)]
+        hits = []
+        # one OCR read can miss a visible cue (flake): retry at 3 more moments before calling it missing
+        for frac in (0.5, 0.3, 0.7, 0.4):
+            t = c["start"] + (c["end"] - c["start"]) * frac
+            if frac == 0.5:
+                t0 = t
+            shot = shot_dir / f"{c['id']}.png"
+            run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{t:.3f}", "-i", video,
+                 "-frames:v", "1", shot], "ffmpeg frame grab")
+            hits = [b for b in ocr_frame(shot, langs) if b["conf"] >= 0.3 and line_matches(b["text"], ct)]
+            if hits:
+                break
+        if not hits:
+            t = t0
         r = {"id": c["id"], "time": round(t, 3), "text": c["text"], "status": "ok"}
         if not hits:
             r["status"] = "missing"

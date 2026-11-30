@@ -64,3 +64,8 @@ Format: `YYYY-MM-DD: symptom -> cause -> fix`
 - Cause: glyph fill is matched to the single detected color (#f7fb8a), so white words are not measured.
 - Fix: set `blurBox` by hand from the OCR line box padded ~14% and verify with drawbox; a rerun of tighten loses it.
 - Also: detect_burned_subs again said detected=false on a letterboxed short (captions mid-frame at y 0.57-0.63); region set by hand.
+
+## 2026-12-01 safe area check: single-frame OCR flake (job he-became-a-billionaire-at-26)
+- Symptom: "MISSING s0067 'Nədənsə qorxursunuz?'" although the cue was clearly visible in the frame at the same second.
+- Cause: one OCR read per cue at the midpoint; Apple Vision occasionally fails on one frame.
+- Fix: `check_subtitle_safe_area.py` retries a missing cue at 30%, 70% and 40% of its duration before reporting missing.

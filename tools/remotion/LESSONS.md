@@ -110,3 +110,8 @@ Newest at the bottom. Format: problem, cause, fix.
 - Fix (owner rule): build-props.mjs extends every visible cue to the end of each blur box it overlaps (chained), capped at
   the start of the next visible cue. Logged as "Cues held until the old caption under them is gone". Simulated on the
   George Carlin props: empty blur 13.12 s -> 0 s. Needs `--rebuild` for existing jobs.
+
+## 2026-12-01 input file replaced by 261-byte stubs during a render (job he-became-a-billionaire-at-26)
+- Symptom: blur check reported holes at 84-99 s with garbage OCR; blur-only frames were frozen on one frame; `ffprobe` of the input said duration N/A.
+- Cause: another process overwrote `input/*.mp4` with 261-byte stubs after v1 finished but before the blur-only pass rendered. `--check-only` reuses an existing `blur_only_vN.mp4`.
+- Fix: restore the input (download.sh URL), delete `render/qa/blur_only_vN.mp4`, rerun `render.mjs --check-only vN`. Always `ls -la input/` size check when OCR output is garbage.
