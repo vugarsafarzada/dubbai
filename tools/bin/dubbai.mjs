@@ -72,8 +72,10 @@ export function writeJob(job) {
   job.updatedAt = new Date().toISOString();
   recompute(job);
   const f = jobFile(job.id);
-  fs.writeFileSync(f + '.tmp', JSON.stringify(job, null, 2) + '\n');
-  fs.renameSync(f + '.tmp', f);
+  // Unique temp name per process: parallel agents writing at once used to share 'job.json.tmp' and corrupt it.
+  const tmp = `${f}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(job, null, 2) + '\n');
+  fs.renameSync(tmp, f);
 }
 export function log(id, agent, message) {
   const line = `${stamp()}: [${agent}] ${noDash(message).replace(/\n+/g, ' ')}\n`;

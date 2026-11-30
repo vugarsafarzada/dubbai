@@ -34,7 +34,8 @@ def fold(t: str) -> str:
     """Lowercase letters only, accents folded (OCR often reads Azerbaijani letters as their base letter)."""
     t = t.replace("ə", "e").replace("Ə", "E").replace("ı", "i").replace("İ", "I")
     t = unicodedata.normalize("NFKD", t)
-    return "".join(ch for ch in t.lower() if ch.isalnum() and not unicodedata.combining(ch))
+    # OCR reads the schwa as either "a" or "e": compare with both merged
+    return "".join(ch for ch in t.lower() if ch.isalnum() and not unicodedata.combining(ch)).replace("a", "e")
 
 
 def tokens(t: str) -> list[str]:

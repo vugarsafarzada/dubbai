@@ -48,3 +48,19 @@ Format: `YYYY-MM-DD: symptom -> cause -> fix`
 - Fix (manual, job 2026-12-01-02-20_the-words-that-changed-the-world-powerful-quotes-life-lesson): set region by hand (x 0.15, y 0.63, w 0.70, h 0.11, detected true) after checking frames,
   then track + tighten. Remove scene-text cues by hand. Re-running detect/track loses the override.
 - TODO: detector should search relative to the detected picture area (letterbox aware).
+
+## 2026-12-01: job.json corrupted by parallel agents (dubbai.mjs writeJob)
+- Symptom: every `dubbai` command failed with a JSON SyntaxError; job.json had trailing garbage after the closing brace.
+- Cause: `writeJob` in `tools/bin/dubbai.mjs` always wrote to the same temp file `job.json.tmp`; parallel agents interleaved bytes in it before the rename.
+- Fix: each process writes its own temp file (`job.json.<pid>.<time>.<rand>.tmp`) then renames atomically. Lost updates (two read-modify-write cycles racing) are still possible but rare; if a stage status looks missing, re-run the `dubbai stage` call.
+
+## 2026-12-01 safe area check false "missing" for cues with schwa
+- Symptom: `check_subtitle_safe_area.py` reported "cue text not readable" for visible cues ("Nə olsun?", "Mən həmişə ...").
+- Cause: Apple Vision reads ə as "a" ("Na olsun", "Man hamişa"), the fold mapped ə only to "e", short words fell under the 0.75 ratio.
+- Fix: `fold()` merges "a" and "e" (comparison only). Always look at the frame and OCR it by hand before treating "missing" as a render bug.
+
+## 2026-12-01: tighten_text_boxes cut a multi-colored title to its yellow words (job this-mindset-makes-life-easier)
+- Symptom: title "THIS MINDSET MAKES LIFE EASIER" (white + yellow words) got blurBox x 0.2 w 0.73, leaving "THIS" unblurred.
+- Cause: glyph fill is matched to the single detected color (#f7fb8a), so white words are not measured.
+- Fix: set `blurBox` by hand from the OCR line box padded ~14% and verify with drawbox; a rerun of tighten loses it.
+- Also: detect_burned_subs again said detected=false on a letterboxed short (captions mid-frame at y 0.57-0.63); region set by hand.

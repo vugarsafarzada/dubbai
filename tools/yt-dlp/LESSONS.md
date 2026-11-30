@@ -10,3 +10,6 @@ Format: `YYYY-MM-DD: symptom -> cause -> fix`
   `brew upgrade yt-dlp deno`.
 - 2026-11-30: `--print after_move:filepath` prints nothing with `--simulate` -> no file is moved in a dry run ->
   `--dry-run` uses `--simulate --print filename` instead.
+- 2026-12-01: restoring an input that must match the original probe (vp9+opus, 16,715,914 bytes) -> default
+  `download.sh` sort gives h264+aac (different size/codec) -> run with `DUBBAI_YTDLP_SORT=""` to get the identical
+  vp9+opus file, then rename (download.sh uses --restrict-filenames) to the original name.
