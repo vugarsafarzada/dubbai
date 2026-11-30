@@ -24,6 +24,23 @@ async function refreshJobs() {
 }
 setInterval(refreshJobs, 3000);
 
+// Collapsible sidebar (icon rail), remembered per browser.
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+};
+const sideToggle = document.getElementById('sidebar-toggle');
+function setSidebarCollapsed(collapsed) {
+  document.body.classList.toggle('side-collapsed', collapsed);
+  const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+  sideToggle.dataset.icon = collapsed ? 'panel-right-open' : 'panel-left';
+  sideToggle.title = label; sideToggle.setAttribute('aria-label', label);
+  sideToggle.setAttribute('aria-expanded', String(!collapsed));
+  store.set('dubbai.sidebarCollapsed', collapsed ? '1' : '0');
+}
+sideToggle.addEventListener('click', () => setSidebarCollapsed(!document.body.classList.contains('side-collapsed')));
+setSidebarCollapsed(store.get('dubbai.sidebarCollapsed') === '1');
+
 // Subtitle styles as sub-items of the "Subtitle styles" nav entry.
 // The styles page keeps this in sync with a 'styles-nav' event ({ activeId, unsaved }).
 let styleNavState = { activeId: null, unsaved: null };
@@ -212,8 +229,9 @@ async function renderJob(id) {
 
   // header
   const statusSlot = h('span');
-  const remotionBtn = h('button', { class: 'btn', onclick: () => openRemotion(), 'data-icon': 'film' }, 'Open in Remotion');
-  const head = h('div', { class: 'page-head' },
+  const remotionBtn = h('button', { class: 'btn hidden', onclick: () => openRemotion(), 'data-icon': 'film' }, 'Open in Remotion');
+  let remotionStarting = false;
+  const head = h('div', { class: 'page-head job-head' },
     h('div', { style: { minWidth: 0 } },
       h('div', { class: 'row' }, h('h1', {}, state.job.inputName || id), statusSlot),
       h('div', { class: 'sub' }, h('span', { class: 'mono' }, id), '  ·  ', state.job.inputPath, state.job.source?.url ? h('span', {}, '  ·  ', h('a', { href: state.job.source.url, target: '_blank', rel: 'noopener', class: 'inline-icon', 'data-icon': 'external' }, 'source URL')) : null)),
@@ -244,7 +262,9 @@ async function renderJob(id) {
       { label: 'Status?', icon: 'help', text: 'Give me a short status of this job: what is done, what is running, what is next.' },
     ],
   });
-  chat.el.addEventListener('chat-done', () => poll());
+  chat.el.addEventListener('chat-done', () => { startRequested = false; poll(); });
+  chat.el.addEventListener('chat-state', () => update());
+  let startRequested = false; // "Start with chef" clicked: hide the banner at once, not when the status changes
 
   let selectedOutput = null;
   const playerVideo = h('video', { controls: true, preload: 'metadata', playsinline: true });
@@ -259,7 +279,7 @@ async function renderJob(id) {
       h('div', { class: 'grid-2' },
         h('div', { class: 'card' }, h('h2', {}, 'Agent dialog'), dialogEl),
         h('div', { class: 'card' }, h('h2', {}, 'Voice assignments'), voicesEl))),
-    h('div', { class: 'chat-col' }, chat.el)));
+    h('div', { class: 'chat-col' }, chatResizer(), chat.el)));
 
   // ----- kickoff form -----
   let kickoffEditing = false;
@@ -369,16 +389,25 @@ async function renderJob(id) {
     eta.textContent = job.progress?.eta || '-';
     updated.textContent = ago(job.updatedAt);
 
-    if (changed('banner', [job.status, job.kickoff, state.hasProps, job.stages.find((s) => s.key === 'kickoff')?.status]) || force) {
+    // started: any pipeline stage after kickoff has begun (the job status can stay "kickoff" while agents work)
+    const started = job.stages.some((s) => s.key !== 'kickoff' && s.status && !['pending', 'skipped'].includes(s.status))
+      || state.outputs.length > 0 || state.hasProps;
+    const chefBusy = chat.running || startRequested;
+    if (changed('banner', [job.status, job.kickoff, state.hasProps, job.stages.find((s) => s.key === 'kickoff')?.status, started, chefBusy]) || force) {
       banner.replaceChildren();
       const kDone = job.stages.find((s) => s.key === 'kickoff')?.status === 'done';
+      const canStart = (job.status === 'kickoff' && !started) || job.status === 'paused' || job.status === 'failed';
       if (!kDone) banner.append(h('div', { class: 'notice' }, 'Answer the kickoff questions below, then tell the chef to start.'));
       else if (job.status === 'waiting_user') banner.append(h('div', { class: 'notice' }, 'The chef is waiting for your answer. Check the chat.'));
-      else if (job.status === 'kickoff' || job.status === 'paused' || job.status === 'failed') {
+      else if (canStart && !chefBusy) {
         banner.append(h('div', { class: 'notice row between' }, h('span', {}, job.status === 'failed' ? 'This job failed. Ask the chef to look at the log and continue.' : 'Kickoff is done. Start or continue the pipeline with the chef.'),
-          h('button', { class: 'btn btn-sm btn-accent', onclick: () => chat.send('Kickoff is done in the GUI. Start (or continue) the pipeline for this job.'), 'data-icon': 'play' }, 'Start with chef')));
+          h('button', { class: 'btn btn-sm btn-accent', onclick: () => {
+            startRequested = true; banner.replaceChildren(); prev.banner = null;
+            chat.send('Kickoff is done in the GUI. Start (or continue) the pipeline for this job.');
+          }, 'data-icon': 'play' }, 'Start with chef')));
       }
     }
+    updateRemotionBtn(started);
     if (changed('kickoff', [job.kickoff, job.stages.find((s) => s.key === 'kickoff')?.status]) || force) { if (!kickoffEditing) renderKickoff(); }
 
     if (changed('stages', job.stages)) {
@@ -423,7 +452,55 @@ async function renderJob(id) {
         : h('div', { class: 'empty' }, 'No voice assignments yet (voices/voice_assignments.json).'));
     }
     if (changed('outputs', [state.outputs, job.final])) renderOutputs();
-    remotionBtn.disabled = false;
+  }
+
+  // Open in Remotion: hidden until the job has started; loading + disabled until the studio can open
+  // (render/props.json exists) and while the studio is starting.
+  function updateRemotionBtn(started) {
+    const r = state.remotion || {};
+    const booting = remotionStarting || (r.running && r.jobId === id && !r.ready);
+    const waiting = !state.hasProps;
+    remotionBtn.classList.toggle('hidden', !started);
+    remotionBtn.disabled = booting || waiting;
+    remotionBtn.classList.toggle('loading', booting || waiting);
+    remotionBtn.classList.toggle('spin', booting || waiting);
+    remotionBtn.dataset.icon = booting || waiting ? 'loader' : 'film';
+    remotionBtn.textContent = booting ? 'Starting Remotion...' : waiting ? 'Preparing Remotion...' : 'Open in Remotion';
+    remotionBtn.title = waiting ? 'Available after the render stage creates render/props.json' : booting ? 'Remotion Studio is starting' : 'Open this job in Remotion Studio';
+  }
+
+  // Drag handle on the chat's left edge. Width is shared by all jobs and remembered per browser.
+  function chatResizer() {
+    const MIN = 320; const MAIN_MIN = 420; const DEF = 400;
+    const root = document.documentElement;
+    const layoutWidth = () => main.querySelector('.job-layout')?.getBoundingClientRect().width || window.innerWidth;
+    const clamp = (w) => Math.round(Math.max(MIN, Math.min(w, layoutWidth() - MAIN_MIN - 18)));
+    const apply = (w, save = true) => { root.style.setProperty('--chat-w', `${w}px`); if (save) store.set('dubbai.chatWidth', String(w)); };
+    const saved = Number(store.get('dubbai.chatWidth'));
+    if (saved > 0) apply(saved, false);
+    const handle = h('button', { class: 'chat-resize', type: 'button', 'data-icon': 'grip', title: 'Drag to resize the chat (double click: reset)', 'aria-label': 'Resize chat' });
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      handle.classList.add('dragging'); document.body.classList.add('resizing-chat');
+      const right = main.querySelector('.job-layout').getBoundingClientRect().right;
+      const move = (ev) => apply(clamp(right - ev.clientX), false);
+      const up = () => {
+        handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up);
+        handle.classList.remove('dragging'); document.body.classList.remove('resizing-chat');
+        apply(clamp(parseFloat(getComputedStyle(root).getPropertyValue('--chat-w')) || DEF));
+      };
+      handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
+    });
+    handle.addEventListener('dblclick', () => apply(DEF));
+    handle.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      const cur = parseFloat(getComputedStyle(root).getPropertyValue('--chat-w')) || DEF;
+      apply(clamp(cur + (e.key === 'ArrowLeft' ? 40 : -40)));
+    });
+    return handle;
   }
 
   // ---------- output player: one sticky player on top, versions as tabs ----------
@@ -469,7 +546,7 @@ async function renderJob(id) {
     if (!state.hasProps) return toast('This job has no render/props.json yet. The render stage creates it; ask the chef to prepare the render first.', true);
     const tab = window.open('about:blank', '_blank');
     if (tab) tab.document.write('<body style="background:#f4f3ee;color:#463f3a;font:16px sans-serif;padding:40px">Starting Remotion Studio...</body>');
-    remotionBtn.disabled = true; remotionBtn.textContent = 'Starting Remotion...';
+    remotionStarting = true; update();
     try {
       const r = await api('POST', '/api/remotion', { jobId: id });
       if (tab) tab.location.href = r.url; else window.open(r.url, '_blank');
@@ -477,7 +554,7 @@ async function renderJob(id) {
       if (tab) tab.close();
       toast(e.message, true);
     }
-    remotionBtn.disabled = false; remotionBtn.textContent = 'Open in Remotion';
+    remotionStarting = false; update();
   }
 
   async function poll() {

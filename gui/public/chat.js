@@ -50,6 +50,7 @@ export function createChat({ jobId = null, title = 'Chef', quick = [] } = {}) {
     running = v;
     sendBtn.disabled = v; stopBtn.classList.toggle('hidden', !v); resetBtn.disabled = v;
     quickRow.querySelectorAll('button').forEach((b) => { b.disabled = v; });
+    el.dispatchEvent(new CustomEvent('chat-state', { detail: { running: v } }));
   }
 
   async function load() {
@@ -108,6 +109,7 @@ export function createChat({ jobId = null, title = 'Chef', quick = [] } = {}) {
   load().catch((e) => toast(e.message, true));
   return {
     el, send,
+    get running() { return running; },
     destroy() { destroyed = true; clearTimeout(pollTimer); /* keep the server side process running */ },
   };
 }

@@ -10,14 +10,17 @@
 </head>
 <body>
   <aside id="sidebar">
-    <a class="brand" href="#/"><span class="brand-mark">DA</span><span>DubbAI</span></a>
+    <div class="side-top">
+      <a class="brand" href="#/" title="DubbAI"><span class="brand-mark">DA</span><span>DubbAI</span></a>
+      <button id="sidebar-toggle" class="icon-btn" type="button" data-icon="panel-left" title="Collapse sidebar" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sidebar"></button>
+    </div>
     <nav class="nav">
-      <a href="#/" data-nav="home" data-icon="home">Overview</a>
-      <a href="#/styles" data-nav="styles" data-icon="palette">Subtitle styles</a>
+      <a href="#/" data-nav="home" data-icon="home" title="Overview">Overview</a>
+      <a href="#/styles" data-nav="styles" data-icon="palette" title="Subtitle styles">Subtitle styles</a>
       <div id="style-subnav" class="subnav"></div>
-      <a href="#/assets" data-nav="assets" data-icon="box">Assets</a>
+      <a href="#/assets" data-nav="assets" data-icon="box" title="Assets">Assets</a>
     </nav>
-    <a class="btn btn-accent btn-block" href="#/new" data-icon="plus">New job</a>
+    <a class="btn btn-accent btn-block" href="#/new" data-icon="plus" title="New job">New job</a>
     <div class="side-head">Jobs</div>
     <div id="job-list" class="job-list"></div>
   </aside>
