@@ -59,6 +59,7 @@ shows a placeholder with a sample Azerbaijani cue. Port 3123 = `assets/settings.
 | `progress/<id>/source/input.<ext>` | all | ffprobe: width, height (rotation aware), fps, duration |
 | `progress/<id>/translation/translation.<lang>.json` | all | cue text = `subtitle` (fallback `target`); em dashes are replaced with `-` |
 | `assets/subtitle-styles/<style>.json` | all | full JSON goes into props |
+| `assets/settings.json` `subtitleSafeArea` | subtitle, both | becomes `safeArea`: hard floor for subtitle placement (owner rule 2026-12-01). Props may also set `videoZoom` (video layers only, never subtitles) |
 | `assets/fonts/<fontFile>` | local font styles | |
 | `progress/<id>/subtitles/burned_in_track.json` | subtitle, both | optional. Per old caption `{start,end,box}`; becomes `blurTrack` (times +-0.12 s, box +1% each side). Missing: the static region is blurred for the whole video |
 | `progress/<id>/subtitles/burned_in_region.json` | subtitle, both | required. Write `{"detected": false}` when there are no burned-in subtitles |

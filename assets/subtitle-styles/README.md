@@ -19,7 +19,7 @@ The Remotion composition `DubbedVideo` renders them (see `tools/remotion/README.
 | stroke | {enabled, color, widthPx} | text outline (px at 1080p shorter side, scaled) |
 | shadow | {enabled, color, blurPx, offsetYPx} | text shadow |
 | background | {enabled, color, opacity 0..1, paddingXPct, paddingYPct, radiusPx} | box behind text; paddingXPct = % of video width, paddingYPct = % of the shorter side |
-| position | {anchor `bottom` or `top`, marginPct, maxWidthPct, align} | placement |
+| position | {anchor `bottom` or `top`, marginPct, maxWidthPct, align} | placement; marginPct is a MINIMUM, the safe area (`subtitleSafeArea` in `assets/settings.json`: 20% bottom on 9:16, 10% on 16:9) always wins |
 | maxLines | number | translator splits cues so no cue exceeds this |
 
 ## Hiding burned-in subtitles (rule)

@@ -79,3 +79,16 @@ Newest at the bottom. Format: problem, cause, fix.
 - `render.mjs` now runs `scripts/blur-check.mjs` after every subtitle/both render with a blur (owner decision: no agent may forget it). Result in `render/qa/blur_check_vN.json` and `versions[].blurCheck`; holes give exit code 2 but keep vN.mp4.
 - Blur-only pass at `--scale=0.5` is NOT safe: Apple Vision then missed the known shirt-print hits (0 holes vs 3 at scale 1), so a leak of the same size could be missed too. Use scale 1; `--muted` and crf 28 are fine. Rendering to an existing file needs `--overwrite`.
 - Dismiss false hits (scene text) only after looking at the frame: `--check-only vN --dismiss "8.0-8.5:shirt print"`. The check-only path renders the blur-only pass from the CURRENT props.json, so it matches vN only if props were not changed since.
+
+## 2026-12-01 subtitles cut off at the bottom / hidden by social media UI (owner: strict rule)
+- Symptom: Scarface v1 (720x1280): Azerbaijani cues sat at the very bottom edge, the second line was cut by the frame;
+  on TikTok/Reels/Shorts/YouTube the bottom UI would hide them anyway. Repeated mistake across jobs.
+- Cause: (1) an uncommitted Studio edit put `scale: 1.259` on the ROOT AbsoluteFill of DubbedVideo, so the subtitle
+  layer was zoomed too and pushed below the frame; (2) style `marginPct` 7-8% of the height is inside the zone social
+  apps cover on vertical video, and nothing stopped a cue from going there.
+- Fix: safe area (`subtitleSafeArea` in settings, `safeArea` prop, `safeAreaFor` in Subtitles.tsx) is a hard floor for
+  free placement (video without burned-in subtitles). Owner correction same day: with burned-in subtitles the cue stays
+  exactly on the old caption, the safe area must not move it (only the frame clamp applies). Zoom moved to the `videoZoom` prop, applied only to the video layers;
+  subtitles render outside it. `render.mjs` runs `check_subtitle_safe_area.py` after every subtitle/both render (exit 3).
+  The check flagged 19/19 cues of the old v1; stills with the fix end at y ~0.80.
+

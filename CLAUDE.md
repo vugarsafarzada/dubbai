@@ -37,7 +37,16 @@ Owner's original spec (Azerbaijani): `docs/SPEC_ORIGINAL.md`. Contract for files
    when translating INTO that group's language.
 9. **Lessons**: whenever a tool misbehaves and you find the fix, append it to `tools/<tool>/LESSONS.md`
    (date, symptom, cause, fix). Read the tool's `LESSONS.md` before using the tool.
-10. **Library docs**: use Context7 for library/API documentation when available (owner's global rule); otherwise
+10. **Subtitle safe area (owner rule 2026-12-01, STRICT)**: new subtitles are always fully visible, never cut by a
+    frame edge or pushed out by a zoom. When the original video has NO burned-in subtitles, they also stay inside the
+    safe area in every style: never in the bottom 20% of a vertical (9:16) video (TikTok, Reels and Shorts cover it
+    with captions and buttons) or the bottom 10% of a 16:9 video (YouTube controls), never in the top 12% / 8%.
+    When the original HAS burned-in subtitles, the safe area does not apply: the new cue sits exactly on the old
+    caption (section 4), its place is already known. Values: `subtitleSafeArea` in `assets/settings.json`.
+    Remotion enforces it (`safeAreaFor` in `Subtitles.tsx`) and `render.mjs` checks every cue with OCR (exit 3 =
+    violation). Never lower these values, never zoom the whole composition (only `videoZoom`, which never touches
+    subtitles), never send the owner a version whose `safeAreaCheck` is not `pass`.
+11. **Library docs**: use Context7 for library/API documentation when available (owner's global rule); otherwise
     the official docs on the web. Note the source in the log for non-trivial decisions.
 
 ## 1. Session start protocol
@@ -93,6 +102,9 @@ then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
   Strength `burnedInBlurPx` in `assets/settings.json`. The new subtitles sit centered on the caption band, drawn with
   the chosen style on top. The old text must be unreadable at every frame (verify with `tools/pipeline/check_blur_coverage.py`, see PIPELINE section 11).
   A one-line new cue lies exactly ON the blurred old caption (vertically centered on it), never below or above it. Every style works with blur.
+  The safe area (rule 0.10) never moves a cue off the old caption.
+- **Safe area (rule 0.10)**: without burned-in subtitles, new subtitles never sit low enough to be hidden by social
+  media or player UI. Always: never cut off.
 - Sizes: style `fontSizePct` and px values are relative to the video's SHORTER side, so a style looks the same on 16:9
   and vertical 9:16 videos (check with the 9:16 toggle in the GUI style preview).
 - On-screen text (kickoff `translateOnScreenText`): `detect_onscreen_text.py` finds overlay texts, the visual-analyst
@@ -135,6 +147,7 @@ then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
 - Render: `node tools/remotion/scripts/render.mjs <JOB_ID> --notes "<what changed>"` creates the next `vN.mp4`
   (add `--rebuild` after any change to translation, clips, style or region).
 - Render runs the whole-video blur check automatically (`versions[].blurCheck` in job.json); never send the owner a version whose blurCheck is not `pass` or `dismissed` (exit code 2 = blur holes).
+- Render runs the subtitle safe area check automatically (`versions[].safeAreaCheck`); never send the owner a version whose safeAreaCheck is not `pass` (exit code 3 = a cue outside the safe area, cut or missing). Re-check: `render.mjs <JOB_ID> --safe-area-only vN`.
 - Show the owner the path, ask for feedback. Changes -> new version, never overwrite.
 - Approved: `node tools/bin/dubbai.mjs finalize <JOB_ID> vN.mp4` (copies to `final.mp4`, marks job done).
 - One click editor: GUI "Open in Remotion" or

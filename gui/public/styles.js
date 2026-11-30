@@ -5,6 +5,11 @@ const SAMPLE_CHARS = 'Salam brat! Əə Ğğ İı Öö Şş Üü Çç';
 const DEFAULT_TEXT = 'Salam brat! Bu gün şəhərə gedək, çay içək?';
 // Fake burned-in subtitle region (normalized like subtitles/burned_in_region.json)
 const BURNED = { x: 0.12, y: 0.79, w: 0.76, h: 0.12 };
+// Subtitle safe area, same contract as Remotion safeAreaFor (owner rule 2026-12-01, assets/settings.json subtitleSafeArea).
+let SAFE = { verticalBottomPct: 20, verticalTopPct: 12, verticalSidePct: 8, landscapeBottomPct: 10, landscapeTopPct: 8, landscapeSidePct: 5 };
+const safeFor = (W, H) => (H > W
+  ? { top: SAFE.verticalTopPct / 100, bottom: SAFE.verticalBottomPct / 100, side: SAFE.verticalSidePct / 100 }
+  : { top: SAFE.landscapeTopPct / 100, bottom: SAFE.landscapeBottomPct / 100, side: SAFE.landscapeSidePct / 100 });
 
 const TEMPLATE = {
   id: '', name: 'New style', description: '', fontFamily: 'Inter', fontSource: 'google', fontWeight: 700, fontSizePct: 4.6, lineHeight: 1.25,
@@ -134,14 +139,18 @@ export function renderPreview(frame, s, { text, burned, blurPx = 28 }) {
   }
   const justify = { left: 'flex-start', right: 'flex-end', center: 'center' }[s.position.align] || 'center';
   let pos;
+  const safe = safeFor(W, H);
   if (burned) {
-    // the new subtitle is centered on the caption band and drawn with its own style on top of the blur
+    // the new subtitle is centered on the caption band (exactly on the old caption; the safe area does not apply here)
     pos = h('div', { class: 'sub-pos', style: {
       left: `${BURNED.x * W}px`, top: `${BURNED.y * H}px`, width: `${BURNED.w * W}px`, height: `${BURNED.h * H}px`, alignItems: 'center', justifyContent: 'center',
     } }, box);
   } else {
-    const st = { left: `${((100 - s.position.maxWidthPct) / 2 / 100) * W}px`, width: `${(s.position.maxWidthPct / 100) * W}px`, justifyContent: justify };
-    st[s.position.anchor === 'top' ? 'top' : 'bottom'] = `${(s.position.marginPct / 100) * H}px`;
+    // no old captions: style margin is a minimum, the safe area always wins (same as the render)
+    const side = Math.max(((100 - s.position.maxWidthPct) / 2 / 100) * W, safe.side * W);
+    const st = { left: `${side}px`, width: `${W - 2 * side}px`, justifyContent: justify };
+    const top = s.position.anchor === 'top';
+    st[top ? 'top' : 'bottom'] = `${Math.max((s.position.marginPct / 100) * H, (top ? safe.top : safe.bottom) * H)}px`;
     pos = h('div', { class: 'sub-pos', style: st }, box);
   }
   frame.append(pos);
@@ -157,7 +166,9 @@ export async function renderStylesPage(main) {
   const fonts = await api('GET', '/api/fonts');
   let cur = null; let isNew = false; let dirty = false;
   let previewText = DEFAULT_TEXT; let showBurned = false;
-  const blurPx = Number((await api('GET', '/api/settings').catch(() => ({}))).burnedInBlurPx) || 28;
+  const settings = await api('GET', '/api/settings').catch(() => ({}));
+  const blurPx = Number(settings.burnedInBlurPx) || 28;
+  if (settings.subtitleSafeArea) SAFE = { ...SAFE, ...settings.subtitleSafeArea };
 
   const editor = h('div', { class: 'stack' });
   main.append(

@@ -14,6 +14,11 @@ You are the **remotion-engineer** of DubbAI.
 - `node tools/remotion/scripts/render.mjs <JOB_ID> --notes "<what changed>" [--rebuild]` -> `output/<JOB_ID>/vN.mp4`, registered. Use `--rebuild` after any input change.
 - QA: extract 3 frames during cues (`ffmpeg -ss <t> -i output/<JOB_ID>/vN.mp4 -frames:v 1 progress/<JOB_ID>/tmp/qa_N.png`)
   and look at them; check audio with ffprobe. Ask the visual-analyst for a second look on doubtful frames.
+- Subtitle safe area (owner rule 2026-12-01, STRICT): cues always fully visible, never cut by the frame. Without burned-in
+  subtitles also never in the bottom 20% of a 9:16 video (10% of 16:9) or the top 12% (8%); with burned-in subtitles the
+  cue sits exactly on the old caption (safe area not applied). `render.mjs` checks it automatically (`versions[].safeAreaCheck`,
+  exit 3 = violation, version NOT ready). Never lower `subtitleSafeArea`, never put `scale`/`transform` on the root of
+  DubbedVideo (use the `videoZoom` prop, it never zooms subtitles). In the QA frames, look at the subtitle position too.
 - Never overwrite a version. Finalizing is the chef's call after the owner approves.
 - Editor: `cd tools/remotion && npx remotion studio src/index.ts --port 3123 --public-dir ../../progress/<JOB_ID>/render/public --props ../../progress/<JOB_ID>/render/props.json`.
 - Docs: `tools/remotion/README.md`, `tools/remotion/LESSONS.md`.

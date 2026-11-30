@@ -2,7 +2,7 @@
 import React, { useMemo } from 'react';
 import { AbsoluteFill, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Video } from '@remotion/media';
-import type { Cue, Region, SubtitleStyle } from './schema';
+import type { Cue, Region, SafeAreaSettings, SubtitleStyle } from './schema';
 
 const COVER_PAD = 0.02; // 2% of width/height on each side of the detected region
 
@@ -22,6 +22,30 @@ const useActiveCues = (cues: Cue[]): Cue[] => {
   const { fps } = useVideoConfig();
   const t = frame / fps;
   return useMemo(() => cues.filter((c) => t >= c.start && t < c.end && c.text.trim() !== ''), [cues, t]);
+};
+
+/**
+ * Subtitle safe area (owner rule 2026-12-01, assets/settings.json subtitleSafeArea).
+ * TikTok, Reels and Shorts cover the bottom ~20% of a vertical video with captions and buttons; YouTube covers the
+ * bottom ~10% of a 16:9 video with its controls. When the video has NO burned-in subtitles, new subtitles stay inside
+ * the safe area at every frame, whatever the style margin says. With burned-in subtitles the new cue sits exactly on
+ * the old caption instead (the place is already known). Values are fractions of the frame.
+ */
+export const DEFAULT_SAFE_AREA: SafeAreaSettings = {
+  verticalBottomPct: 20,
+  verticalTopPct: 12,
+  verticalSidePct: 8,
+  landscapeBottomPct: 10,
+  landscapeTopPct: 8,
+  landscapeSidePct: 5,
+};
+export type SafeArea = { top: number; bottom: number; side: number };
+export const safeAreaFor = (width: number, height: number, s?: SafeAreaSettings | null): SafeArea => {
+  const a = s ?? DEFAULT_SAFE_AREA;
+  const vertical = height > width;
+  return vertical
+    ? { top: a.verticalTopPct / 100, bottom: a.verticalBottomPct / 100, side: a.verticalSidePct / 100 }
+    : { top: a.landscapeTopPct / 100, bottom: a.landscapeBottomPct / 100, side: a.landscapeSidePct / 100 };
 };
 
 // Size base of every style value: the video's SHORTER side (so a vertical 720x1280 video looks like the 16:9 preview).
@@ -75,6 +99,7 @@ const CueText: React.FC<{ cue: Cue; style: React.CSSProperties; lang: string | n
  * Text area for cover mode: the text block is CENTERED on `center` (the old caption line, normalized 0..1).
  * A one line cue sits exactly on the blurred old caption; extra lines grow up and down equally.
  * The area is symmetric around the center and clamped to the frame, so it never leaves the frame.
+ * The subtitle safe area does NOT apply here (owner rule 2026-12-01): the old caption already fixes the place.
  * Width: the wider of the region and style maxWidthPct, centered on center.x, clamped to the frame.
  */
 const coverTextArea = (r: Region, center: { x: number; y: number }, style: SubtitleStyle, width: number, height: number): React.CSSProperties => {
@@ -97,7 +122,6 @@ const coverTextArea = (r: Region, center: { x: number; y: number }, style: Subti
     gap: 0.01 * sizeBase(width, height),
   };
 };
-
 
 const FEATHER = 0.006; // soft edge radius, fraction of the frame height
 
@@ -164,8 +188,10 @@ export const SubtitleLayer: React.FC<{
   anchor?: { x: number; y: number } | null;
   fontFamily: string;
   language: string | null;
-}> = ({ cues, style, blurRegion, anchor, fontFamily, language }) => {
+  safeArea?: SafeAreaSettings | null;
+}> = ({ cues, style, blurRegion, anchor, fontFamily, language, safeArea }) => {
   const { width, height } = useVideoConfig();
+  const safe = safeAreaFor(width, height, safeArea);
   const active = useActiveCues(cues);
   const tStyle = textStyle(style, fontFamily, height, width);
 
@@ -186,7 +212,10 @@ export const SubtitleLayer: React.FC<{
 
   if (!active.length) return null;
   const pos = style.position;
-  const margin = (pos.marginPct / 100) * height;
+  // The style margin is a minimum; the safe area always wins (owner rule 2026-12-01).
+  const bottomPad = Math.max(pos.anchor === 'bottom' ? (pos.marginPct / 100) * height : 0, safe.bottom * height);
+  const topPad = Math.max(pos.anchor === 'top' ? (pos.marginPct / 100) * height : 0, safe.top * height);
+  const sidePad = Math.max(((100 - pos.maxWidthPct) / 200) * width, safe.side * width);
   return (
     <AbsoluteFill
       style={{
@@ -194,15 +223,15 @@ export const SubtitleLayer: React.FC<{
         flexDirection: 'column',
         justifyContent: pos.anchor === 'bottom' ? 'flex-end' : 'flex-start',
         alignItems: alignToFlex[pos.align],
-        paddingBottom: pos.anchor === 'bottom' ? margin : 0,
-        paddingTop: pos.anchor === 'top' ? margin : 0,
-        paddingLeft: ((100 - pos.maxWidthPct) / 200) * width,
-        paddingRight: ((100 - pos.maxWidthPct) / 200) * width,
+        paddingBottom: bottomPad,
+        paddingTop: topPad,
+        paddingLeft: sidePad,
+        paddingRight: sidePad,
         gap: 0.01 * sizeBase(width, height),
       }}
     >
       {active.map((cue) => (
-        <div key={cue.id} style={{ maxWidth: (pos.maxWidthPct / 100) * width, textAlign: pos.align }}>
+        <div key={cue.id} style={{ maxWidth: width - 2 * sidePad, textAlign: pos.align }}>
           <CueText cue={cue} lang={language} style={tStyle} />
         </div>
       ))}

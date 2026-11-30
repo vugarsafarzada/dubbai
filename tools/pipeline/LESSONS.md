@@ -40,3 +40,11 @@ Format: `YYYY-MM-DD: symptom -> cause -> fix`
 - Fix: patch the track by hand (log it) and run `tools/pipeline/check_blur_coverage.py <J> --video <blur-only render>` after every track change:
   it OCRs the caption band at 4 fps and prints HOLE time ranges. Scene text in the band (shirt print "UNIVERSITY OF CA") shows up as false hits at
   low confidence; confirm by looking at the frame. Blur-only render takes about 2 min for 58 s at 720x1280.
+
+## 2026-12-01 detect_burned_subs.py missed captions inside a letterboxed picture
+- Symptom: `detected: false` on a 9:16 short whose 16:9 picture is letterboxed (picture y 0.25-0.75); white
+  word-by-word captions sit at y 0.66-0.70, inside the picture, not near the frame bottom.
+- Cause: detector searches the lower frame band, assumes captions near the frame bottom.
+- Fix (manual, job 2026-12-01-02-20_the-words-that-changed-the-world-powerful-quotes-life-lesson): set region by hand (x 0.15, y 0.63, w 0.70, h 0.11, detected true) after checking frames,
+  then track + tighten. Remove scene-text cues by hand. Re-running detect/track loses the override.
+- TODO: detector should search relative to the detected picture area (letterbox aware).

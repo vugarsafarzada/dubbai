@@ -3,14 +3,18 @@
 // Usage: node tools/remotion/scripts/render.mjs <JOB_ID> [--notes "..."] [--rebuild] [--crf 18] [--concurrency N]
 //        [--skip-blur-check]  (debugging only)
 //        --check-only vN [--dismiss "8.0-8.25:shirt print"]...  re-run the blur check on an existing version, no render
-// After the render, subtitle/both jobs with a blur run the whole-video blur check automatically (see blur-check.mjs).
-// Exit codes: 0 ok, 1 error, 2 blur holes found (the vN.mp4 stays, but it is NOT ready for the owner).
+//        --safe-area-only vN   re-run the subtitle safe area check on an existing version, no render
+// After the render, subtitle/both jobs with a blur run the whole-video blur check automatically (see blur-check.mjs),
+// and every subtitle/both job runs the subtitle safe area check (tools/pipeline/check_subtitle_safe_area.py).
+// Exit codes: 0 ok, 1 error, 2 blur holes found, 3 subtitles outside the safe area or cut
+// (on 2 or 3 the vN.mp4 stays, but it is NOT ready for the owner).
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checkOnlyCli, needsBlurCheck, recordSkipped, runBlurCheck } from './blur-check.mjs';
+import { readJob, writeJob } from '../../bin/dubbai.mjs';
 
 const REMOTION_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = path.resolve(REMOTION_DIR, '..', '..');
@@ -40,6 +44,51 @@ const opt = (name, def = null) => {
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : def;
 };
 if (argv.includes('--check-only')) checkOnlyCli(argv); // exits
+
+/** Subtitle safe area check (owner rule 2026-12-01). Records versions[].safeAreaCheck. Returns 'pass' | 'fail' | 'error'. */
+function runSafeAreaCheck(file) {
+  const video = path.join(ROOT, 'output', jobId, file);
+  const py = spawnSync(path.join(ROOT, 'tools', 'bin', 'py'),
+    [path.join(ROOT, 'tools', 'pipeline', 'check_subtitle_safe_area.py'), jobId, '--video', video], { cwd: ROOT, encoding: 'utf8' });
+  process.stdout.write(py.stdout || '');
+  const v = file.replace(/\.mp4$/, '');
+  let status = 'error';
+  let violations = 0;
+  if (py.status === 0 || py.status === 3) {
+    const res = JSON.parse(fs.readFileSync(path.join(ROOT, 'progress', jobId, 'render', 'qa', `safe_area_${v}.json`), 'utf8'));
+    status = res.status;
+    violations = res.violations.length;
+  } else {
+    console.error(`render: safe area check ERROR (exit ${py.status}): ${(py.stderr || '').slice(-500)}`);
+  }
+  try {
+    const j = readJob(jobId);
+    const ver = j.versions.find((x) => x.file === file);
+    if (ver) {
+      ver.safeAreaCheck = { status, violations, checkedAt: new Date().toISOString() };
+      writeJob(j);
+    }
+  } catch (e) {
+    console.error('render: could not record safeAreaCheck:', e.message);
+  }
+  if (status === 'fail') {
+    const bar = '!'.repeat(72);
+    console.error(`\n${bar}\nSUBTITLES OUTSIDE THE SAFE AREA in ${file} (${violations} cue(s)). NOT READY for the owner.\nSee progress/${jobId}/render/qa/safe_area_${v}.json, fix and re-render.\n${bar}\n`);
+    logJob(jobId, `${v} NOT READY for owner: ${violations} subtitle cue(s) outside the safe area or cut`);
+  } else if (status === 'error') {
+    logJob(jobId, `${v} safe area check ERROR, version not verified`);
+  } else {
+    logJob(jobId, `${v} subtitle safe area check: pass`);
+  }
+  return status;
+}
+const safeOnly = opt('--safe-area-only');
+if (safeOnly) {
+  const f = safeOnly.endsWith('.mp4') ? safeOnly : `${safeOnly}.mp4`;
+  if (!fs.existsSync(path.join(ROOT, 'output', jobId, f))) fail(`output/${jobId}/${f} not found`);
+  const st = runSafeAreaCheck(f);
+  process.exit(st === 'fail' ? 3 : st === 'error' ? 1 : 0);
+}
 const rebuild = argv.includes('--rebuild');
 const skipBlurCheck = argv.includes('--skip-blur-check');
 const crf = Number(opt('--crf', '18'));
@@ -124,4 +173,11 @@ if (needsBlurCheck(props)) {
     if (res.status === 'holes') process.exit(2);
     if (res.status === 'error') process.exit(1);
   }
+}
+
+// ---------- subtitle safe area check (automatic, owner rule 2026-12-01) ----------
+if (props.mode === 'subtitle' || props.mode === 'both') {
+  const st = runSafeAreaCheck(file);
+  if (st === 'fail') process.exit(3);
+  if (st === 'error') process.exit(1);
 }

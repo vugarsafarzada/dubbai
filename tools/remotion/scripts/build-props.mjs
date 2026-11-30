@@ -167,6 +167,12 @@ if (style.fontSource === 'local') {
 
 // Burned-in subtitles (hidden with a blur; strength at 1080p height, scaled when drawn)
 const blurPx = Number.isFinite(Number(settings.burnedInBlurPx)) ? Number(settings.burnedInBlurPx) : 28;
+// Subtitle safe area (owner rule 2026-12-01): subtitles never in the zone social apps / players cover.
+const SAFE_KEYS = ['verticalBottomPct', 'verticalTopPct', 'verticalSidePct', 'landscapeBottomPct', 'landscapeTopPct', 'landscapeSidePct'];
+const safeArea = settings.subtitleSafeArea && SAFE_KEYS.every((key) => Number.isFinite(Number(settings.subtitleSafeArea[key])))
+  ? Object.fromEntries(SAFE_KEYS.map((key) => [key, Number(settings.subtitleSafeArea[key])]))
+  : undefined;
+if (!safeArea) warn('assets/settings.json subtitleSafeArea missing or incomplete; Remotion uses its built-in safe area defaults');
 let blurRegion = null;
 let blurTrack = null;
 let subtitleAnchor = null; // where new cues are centered: median center of the old caption boxes
@@ -340,6 +346,7 @@ const props = {
   subtitleAnchor,
   blurTrack,
   blurPx,
+  safeArea,
   onscreenText,
   fontSrc,
   audio,

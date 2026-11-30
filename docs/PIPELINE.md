@@ -120,6 +120,16 @@ kickoff `translateOnScreenText` is true.)
   props, repeat until zero holes. Scene text in the band (shirt print) is a false hit: confirm by looking at the frame.
 - New cues are centered on the old caption line (`subtitleAnchor` in props = duration weighted median center of the
   track boxes). Check frames: the old caption center must lie inside the new cue box.
+- Subtitle safe area (owner rule 2026-12-01, CLAUDE.md rule 0.10): with NO burned-in subtitles Remotion keeps every cue
+  inside `subtitleSafeArea` of `assets/settings.json` (vertical: 20% bottom, 12% top, 8% sides; landscape: 10% / 8% / 5%);
+  the style `marginPct` is only a minimum. WITH burned-in subtitles the safe area does not apply: the cue sits exactly on
+  the old caption (only clamped to the frame). `render.mjs` then runs
+  `tools/pipeline/check_subtitle_safe_area.py` AUTOMATICALLY (subtitle/both): frame at every cue midpoint, Apple Vision
+  OCR, the cue text must be found, not cut, and (no burned-in subtitles only) its box must be inside the safe area -> `render/qa/safe_area_vN.json` and
+  `versions[].safeAreaCheck` {status pass|fail|error}. Fail: loud warning, exit code 3, vN NOT READY for the owner.
+  Re-check an existing version: `render.mjs J --safe-area-only vN`. Never fix it by lowering the safe area values.
+- Zoom: never put `scale`/`transform` on the root of `DubbedVideo` (it pushed subtitles out of the frame, 2026-12-01).
+  Use the `videoZoom` prop: it zooms only video, blur and on-screen text, never the subtitles.
 
 ## 12. review (chef)
 - Give the owner the path, ask for feedback (in Azerbaijani). Changes -> back to the right stage -> new version.

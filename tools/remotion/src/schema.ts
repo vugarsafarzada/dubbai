@@ -72,6 +72,15 @@ export const clipSchema = z.object({
   volumeDb: z.number(),
 });
 
+export const safeAreaSchema = z.object({
+  verticalBottomPct: z.number().min(0).max(45),
+  verticalTopPct: z.number().min(0).max(45),
+  verticalSidePct: z.number().min(0).max(30),
+  landscapeBottomPct: z.number().min(0).max(45),
+  landscapeTopPct: z.number().min(0).max(45),
+  landscapeSidePct: z.number().min(0).max(30),
+});
+
 export const dubbedVideoSchema = z.object({
   videoSrc: z.string(),
   width: z.number().int().positive(),
@@ -95,6 +104,10 @@ export const dubbedVideoSchema = z.object({
   onscreenText: z.array(onscreenItemSchema).optional(),
   // Blur radius in px at 1080p of the shorter side (assets/settings.json burnedInBlurPx); scaled by min(width, height) / 1080 when drawn.
   blurPx: z.number().min(0).optional(),
+  // Subtitle safe area (assets/settings.json subtitleSafeArea, owner rule 2026-12-01). Absent: built-in defaults.
+  safeArea: safeAreaSchema.optional(),
+  // Zoom of the VIDEO layers only (video, blur, on-screen text). Subtitles are never zoomed. Default 1.
+  videoZoom: z.number().positive().optional(),
   // Public path of the local font file (style.fontSource "local"), set by build-props. null for Google fonts.
   fontSrc: z.string().nullable(),
   audio: z.object({
@@ -112,6 +125,7 @@ export type Cue = z.infer<typeof cueSchema>;
 export type Region = z.infer<typeof regionSchema>;
 export type OnscreenItem = z.infer<typeof onscreenItemSchema>;
 export type DubClip = z.infer<typeof clipSchema>;
+export type SafeAreaSettings = z.infer<typeof safeAreaSchema>;
 export type DubbedVideoProps = z.infer<typeof dubbedVideoSchema>;
 
 // Used by the Studio when no --props are given. Renders a placeholder (no video).
