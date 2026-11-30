@@ -40,6 +40,7 @@ intake -> kickoff -> ┬ audio_separation ┐
 - Fill `label`, `gender`, `ageRange` for each speaker: ask the visual-analyst to grab frames at the speaker's sample
   segments (`ffmpeg -ss <t> -i source/input.* -frames:v 1 tmp/spk1_a.png`) and describe who is talking.
 - Sanity-check: same person must keep the same id through the video. Merge/split clusters if wrong (log it).
+- diarize.py may split segments and renumber segment ids: it must always run BEFORE translation, never after.
 - Emotion per segment: transcriber writes a first guess into `segments[].emotion` (from text, punctuation, loudness).
 
 ## 6. subtitle_region (visual-analyst, subtitle/both only, parallel with 3 to 5)

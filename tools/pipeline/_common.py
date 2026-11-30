@@ -27,6 +27,7 @@ os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 DUBBAI = ROOT / "tools" / "bin" / "dubbai.mjs"
 SETTINGS = ROOT / "assets" / "settings.json"
+EM_DASH = chr(0x2014)  # never typed literally (owner rule)
 JOB_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
@@ -35,7 +36,7 @@ class PipelineError(Exception):
 
 
 def no_dash(s: str) -> str:
-    return str(s).replace("\u2014", "-")
+    return str(s).replace(EM_DASH, "-")
 
 
 class Job:

@@ -246,6 +246,7 @@ const props = {
   fps,
   durationInSeconds,
   mode,
+  language: lang,
   subtitles,
   style,
   coverRegion,

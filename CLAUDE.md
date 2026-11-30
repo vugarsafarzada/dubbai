@@ -110,11 +110,12 @@ then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
 
 ## 6. Output and review
 
-- Render: `node tools/remotion/scripts/render.mjs <JOB_ID> --notes "<what changed>"` creates the next `vN.mp4`.
+- Render: `node tools/remotion/scripts/render.mjs <JOB_ID> --notes "<what changed>"` creates the next `vN.mp4`
+  (add `--rebuild` after any change to translation, clips, style or region).
 - Show the owner the path, ask for feedback. Changes -> new version, never overwrite.
 - Approved: `node tools/bin/dubbai.mjs finalize <JOB_ID> vN.mp4` (copies to `final.mp4`, marks job done).
 - One click editor: GUI "Open in Remotion" or
-  `cd tools/remotion && npx remotion studio --port 3123 --public-dir ../../progress/<JOB_ID>/render/public --props ../../progress/<JOB_ID>/render/props.json`.
+  `cd tools/remotion && npx remotion studio src/index.ts --port 3123 --public-dir ../../progress/<JOB_ID>/render/public --props ../../progress/<JOB_ID>/render/props.json`.
 
 ## 7. Subagents (summary, full matrix in `docs/SUBAGENTS.md`)
 

@@ -53,10 +53,18 @@ const textStyle = (style: SubtitleStyle, fontFamily: string, height: number, wid
   };
 };
 
-const CueText: React.FC<{ cue: Cue; style: React.CSSProperties }> = ({ cue, style }) => (
-  <span data-cue={cue.id} style={style}>
-    {cue.text}
-  </span>
+// Two stacked layers with identical layout: boxes below, text above. With a single span, the box of
+// line N+1 is painted over the descenders of line N (commas, cedillas) when paddingY > half leading.
+const cell: React.CSSProperties = { gridArea: '1 / 1' };
+const CueText: React.FC<{ cue: Cue; style: React.CSSProperties; lang: string | null }> = ({ cue, style, lang }) => (
+  <div data-cue={cue.id} lang={lang ?? undefined} style={{ display: 'inline-grid', maxWidth: '100%' }}>
+    <div style={cell} aria-hidden>
+      <span style={{ ...style, color: 'transparent', WebkitTextStroke: undefined, textShadow: undefined }}>{cue.text}</span>
+    </div>
+    <div style={cell}>
+      <span style={{ ...style, backgroundColor: 'transparent' }}>{cue.text}</span>
+    </div>
+  </div>
 );
 
 /**
@@ -95,7 +103,8 @@ export const SubtitleLayer: React.FC<{
   style: SubtitleStyle;
   coverRegion: Region | null;
   fontSrc: string | null;
-}> = ({ cues, style, coverRegion, fontSrc }) => {
+  language: string | null;
+}> = ({ cues, style, coverRegion, fontSrc, language }) => {
   const { width, height } = useVideoConfig();
   const fontFamily = useStyleFont(style, fontSrc);
   const active = useActiveCues(cues);
@@ -122,7 +131,7 @@ export const SubtitleLayer: React.FC<{
           {active.map((cue) => (
             <div key={cue.id} style={{ maxWidth: '100%' }}>
               {/* Same background color as the cover box, so overflow (long text) still sits on a solid box. */}
-              <CueText cue={cue} style={{ ...tStyle, backgroundColor: style.background.color }} />
+              <CueText cue={cue} lang={language} style={{ ...tStyle, backgroundColor: style.background.color }} />
             </div>
           ))}
         </div>
@@ -149,7 +158,7 @@ export const SubtitleLayer: React.FC<{
     >
       {active.map((cue) => (
         <div key={cue.id} style={{ maxWidth: (pos.maxWidthPct / 100) * width, textAlign: pos.align }}>
-          <CueText cue={cue} style={tStyle} />
+          <CueText cue={cue} lang={language} style={tStyle} />
         </div>
       ))}
     </AbsoluteFill>

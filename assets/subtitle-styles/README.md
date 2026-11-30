@@ -17,7 +17,7 @@ The Remotion composition `DubbedVideo` renders them (see `tools/remotion/README.
 | color | hex | text color |
 | stroke | {enabled, color, widthPx} | text outline (px at 1080p, scaled) |
 | shadow | {enabled, color, blurPx, offsetYPx} | text shadow |
-| background | {enabled, color, opacity 0..1, paddingXPct, paddingYPct, radiusPx} | box behind text |
+| background | {enabled, color, opacity 0..1, paddingXPct, paddingYPct, radiusPx} | box behind text; paddingXPct = % of video width, paddingYPct = % of video height |
 | position | {anchor `bottom` or `top`, marginPct, maxWidthPct, align} | placement |
 | maxLines | number | translator splits cues so no cue exceeds this |
 | canCoverBurnedIn | boolean | true only if background.enabled and opacity >= 0.95 |

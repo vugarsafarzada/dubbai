@@ -65,6 +65,9 @@ export const dubbedVideoSchema = z.object({
   fps: z.number().positive(),
   durationInSeconds: z.number().positive(),
   mode: z.enum(['subtitle', 'voiceover', 'both']),
+  // BCP 47 code of the subtitle language (kickoff.targetLanguage). Sets lang="..." so textTransform
+  // follows the language rules (Azerbaijani/Turkish: i -> İ, ı -> I).
+  language: z.string().nullable(),
   subtitles: z.array(cueSchema),
   style: styleSchema,
   coverRegion: regionSchema.nullable(),
@@ -94,6 +97,7 @@ export const defaultProps: DubbedVideoProps = {
   fps: 30,
   durationInSeconds: 5,
   mode: 'subtitle',
+  language: 'az',
   subtitles: [
     { id: 's0001', start: 0.5, end: 4.5, text: 'Salam! Bu, DubbAI subtitr nümunəsidir: ə ğ ı ö ş ü ç', speaker: 'SPK1' },
   ],

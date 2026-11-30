@@ -23,7 +23,7 @@ export const DubbedVideo: React.FC<DubbedVideoProps> = (props) => {
           No videoSrc. Start the studio with --props progress/&lt;JOB_ID&gt;/render/props.json
         </AbsoluteFill>
       )}
-      {showSubtitles ? <SubtitleLayer cues={props.subtitles} style={props.style} coverRegion={props.coverRegion} fontSrc={props.fontSrc} /> : null}
+      {showSubtitles ? <SubtitleLayer cues={props.subtitles} style={props.style} coverRegion={props.coverRegion} fontSrc={props.fontSrc} language={props.language} /> : null}
       {dubAudio ? <AudioMix audio={props.audio} /> : null}
     </AbsoluteFill>
   );

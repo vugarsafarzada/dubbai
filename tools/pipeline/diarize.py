@@ -133,9 +133,38 @@ def apply_word_labels(segments, word_labels, joiner=" "):
 
 # ---------------------------------------------------------------- pyannote
 
+def patch_pyannote_hub():
+    """Make pyannote.audio 3.4 work with huggingface_hub 2.x and torch 2.8 (see tools/diarization/LESSONS.md)."""
+    import importlib
+
+    import huggingface_hub
+
+    orig = huggingface_hub.hf_hub_download
+
+    def hf_hub_download(*a, **kw):
+        if "use_auth_token" in kw:
+            tok = kw.pop("use_auth_token")
+            kw.setdefault("token", tok)
+        return orig(*a, **kw)
+
+    # torch >= 2.6 loads checkpoints with weights_only=True; pyannote checkpoints pickle these classes
+    import torch
+    from torch.torch_version import TorchVersion
+    from pyannote.audio.core.task import Problem, Resolution, Specifications
+    torch.serialization.add_safe_globals([TorchVersion, Problem, Resolution, Specifications])
+
+    for mod in ("pyannote.audio.core.pipeline", "pyannote.audio.core.model",
+                "pyannote.audio.pipelines.speaker_verification"):
+        m = importlib.import_module(mod)
+        if hasattr(m, "hf_hub_download"):
+            m.hf_hub_download = hf_hub_download
+
+
 def run_pyannote(job, audio, segments, token, num_speakers):
     import torch
     from pyannote.audio import Pipeline
+
+    patch_pyannote_hub()
 
     job.log("Loading pyannote/speaker-diarization-3.1")
     try:
@@ -226,7 +255,7 @@ def run_ecapa(job, audio, segments, num_speakers, threshold, min_spk_sec):
     from sklearn.cluster import AgglomerativeClustering
 
     savedir = ROOT / "tools" / "cache" / "speechbrain" / "spkrec-ecapa-voxceleb"
-    job.log("Loading speechbrain/spkrec-ecapa-voxceleb (no HF_TOKEN: pyannote disabled, ECAPA fallback)")
+    job.log("Loading speechbrain/spkrec-ecapa-voxceleb (ECAPA embeddings + agglomerative clustering)")
     enc = EncoderClassifier.from_hparams(source="speechbrain/spkrec-ecapa-voxceleb", savedir=str(savedir),
                                          run_opts={"device": "cpu"})
     units = make_units(segments)
