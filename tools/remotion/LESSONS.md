@@ -92,3 +92,21 @@ Newest at the bottom. Format: problem, cause, fix.
   subtitles render outside it. `render.mjs` runs `check_subtitle_safe_area.py` after every subtitle/both render (exit 3).
   The check flagged 19/19 cues of the old v1; stills with the fix end at y ~0.80.
 
+
+## 2026-12-01 Remotion Studio writes visual edits into the source code
+- Symptom: uncommitted `hidden` on the original vocals `<Audio>` in AudioMix.tsx (02:24:33) and `scale: 1.259` on the root
+  AbsoluteFill of DubbedVideo.tsx (~02:25). No agent wrote them (no Edit/Write/Bash on these files in any session).
+- Cause: Remotion Studio 4.0.547 was open (GUI "Open in Remotion", started 02:23 for the-longest-sniper-shot-ever).
+  Its timeline eye toggle and property panel save through `save-sequence-props` codemods straight into `src/*.tsx`,
+  for ALL jobs. `hidden` on the vocals track would silence the ducked original voices in every voiceover/both render.
+- Fix: after any Studio session run `git status tools/remotion/src`; keep per-job changes in props (e.g. `videoZoom`),
+  never in shared source. Revert Studio code edits unless the owner wants them for every job.
+
+## 2026-12-01 new cue left before the old caption under it (empty blur patch visible)
+- Symptom: George Carlin job: the new Azerbaijani cue disappeared while the old burned-in caption was still on screen,
+  so the bare blur patch showed for up to 1.5 s (s0013 "Hamımızın razılaşdığı dilə ..."). 13.12 s of empty blur in total.
+- Cause: new cues use the Whisper segment end (speech end); the old captions (burned_in_track.json, +0.12 s padding) stay
+  longer. Nothing tied the two timelines together.
+- Fix (owner rule): build-props.mjs extends every visible cue to the end of each blur box it overlaps (chained), capped at
+  the start of the next visible cue. Logged as "Cues held until the old caption under them is gone". Simulated on the
+  George Carlin props: empty blur 13.12 s -> 0 s. Needs `--rebuild` for existing jobs.

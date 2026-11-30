@@ -227,6 +227,35 @@ if (wantsSubs) {
   }
 }
 
+// Hold new cues while the old caption under them is still blurred (owner rule 2026-12-01): a new cue must not leave
+// the screen before the old caption it covers, otherwise the empty blur patch shows. Each visible cue is extended to
+// the end of every blur box it overlaps (chained), but never past the start of the next visible cue.
+if (blurTrack?.length) {
+  const visible = subtitles.filter((c) => c.text);
+  const held = [];
+  visible.forEach((c, i) => {
+    const limit = Math.min(visible[i + 1]?.start ?? durationInSeconds, durationInSeconds);
+    let end = c.end;
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const b of blurTrack) {
+        if (b.start < end && b.end > end && b.start < limit) {
+          const next = round3(Math.min(b.end, limit));
+          if (next > end) {
+            end = next;
+            changed = true;
+          }
+        }
+      }
+    }
+    if (end > c.end) {
+      held.push(`${c.id} +${(end - c.end).toFixed(2)}s`);
+      c.end = end;
+    }
+  });
+  if (held.length) console.log(`Cues held until the old caption under them is gone (${held.length}): ${held.join(', ')}`);
+}
+
 // On-screen text translation (kickoff.translateOnScreenText): titles/captions/labels blurred and replaced.
 // blurBox (tighten_text_boxes.py): tight box around the original letters for the blur; box stays the text area.
 const blurBoxOf = (bb) =>

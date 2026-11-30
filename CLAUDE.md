@@ -102,6 +102,8 @@ then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
   Strength `burnedInBlurPx` in `assets/settings.json`. The new subtitles sit centered on the caption band, drawn with
   the chosen style on top. The old text must be unreadable at every frame (verify with `tools/pipeline/check_blur_coverage.py`, see PIPELINE section 11).
   A one-line new cue lies exactly ON the blurred old caption (vertically centered on it), never below or above it. Every style works with blur.
+  A new cue never leaves the screen while the old caption under it is still blurred: `build-props.mjs` holds it until
+  that old caption is gone (chained over following old captions), but never past the start of the next new cue.
   The safe area (rule 0.10) never moves a cue off the old caption.
 - **Safe area (rule 0.10)**: without burned-in subtitles, new subtitles never sit low enough to be hidden by social
   media or player UI. Always: never cut off.
