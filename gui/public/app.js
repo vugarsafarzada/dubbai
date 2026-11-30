@@ -440,7 +440,7 @@ async function renderJob(id) {
   async function openRemotion() {
     if (!state.hasProps) return toast('This job has no render/props.json yet. The render stage creates it; ask the chef to prepare the render first.', true);
     const tab = window.open('about:blank', '_blank');
-    if (tab) tab.document.write('<body style="background:#001845;color:#eef2f8;font:16px sans-serif;padding:40px">Starting Remotion Studio...</body>');
+    if (tab) tab.document.write('<body style="background:#051923;color:#eaf6fd;font:16px sans-serif;padding:40px">Starting Remotion Studio...</body>');
     remotionBtn.disabled = true; remotionBtn.textContent = 'Starting Remotion...';
     try {
       const r = await api('POST', '/api/remotion', { jobId: id });
