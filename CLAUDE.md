@@ -152,6 +152,10 @@ then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
 - Render runs the subtitle safe area check automatically (`versions[].safeAreaCheck`); never send the owner a version whose safeAreaCheck is not `pass` (exit code 3 = a cue outside the safe area, cut or missing). Re-check: `render.mjs <JOB_ID> --safe-area-only vN`.
 - Show the owner the path, ask for feedback. Changes -> new version, never overwrite.
 - Approved: `node tools/bin/dubbai.mjs finalize <JOB_ID> vN.mp4` (copies to `final.mp4`, marks job done).
+  **Approval stops everything (owner rule 2026-12-01)**: finalize closes the job (100%, open stages closed, every agent
+  `done`, ETA cleared) and kills every process still working on it (renders, checks, studio, GUI chef chat). The chef
+  stops all its subagents of that job at once (TaskStop) and does no more work on it. `stage ... running` and
+  `agent ... active` are refused on a done job; reopen only when the owner asks: `set-status <JOB_ID> review`.
 - One click editor: GUI "Open in Remotion" or
   `cd tools/remotion && npx remotion studio src/index.ts --port 3123 --public-dir ../../progress/<JOB_ID>/render/public --props ../../progress/<JOB_ID>/render/props.json`.
 

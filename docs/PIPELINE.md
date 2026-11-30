@@ -133,4 +133,4 @@ kickoff `translateOnScreenText` is true.)
 
 ## 12. review (chef)
 - Give the owner the path, ask for feedback (in Azerbaijani). Changes -> back to the right stage -> new version.
-- Approved: `dubbai finalize J vN.mp4`. Supervisor writes the final summary in the log.
+- Approved: `dubbai finalize J vN.mp4`: closes the job (100%, all agents done) and stops every process of it (`dubbai close J` does the same for an already done job). Supervisor writes the final summary in the log (only `log` and `agent ... done` still work on a done job).

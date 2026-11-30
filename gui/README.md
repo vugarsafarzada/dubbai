@@ -36,7 +36,7 @@ The GUI never writes `job.json` itself; every job change goes through `tools/bin
 | POST | /api/jobs `{path, url?}` | create job via `dubbai.mjs new` |
 | GET | /api/jobs/:id | job.json + log tail + messages + voice assignments + outputs |
 | POST | /api/jobs/:id/kickoff | save kickoff answers |
-| POST | /api/jobs/:id/finalize `{file}` | approve a version as final |
+| POST | /api/jobs/:id/finalize `{file}` | approve a version as final; stops the job chef chat, studio and all job processes |
 | GET | /api/inputs | files in `input/` |
 | POST | /api/upload (raw body, `X-Filename` header) | stream a file into `input/` |
 | POST | /api/download `{url}` | yt-dlp download, answers as an event stream |

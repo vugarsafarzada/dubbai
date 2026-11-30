@@ -401,7 +401,7 @@ async function handleChat(req, res) {
     chats.delete(key);
     if (sessionId) writeJSONFile(cp.session, { sessionId, updatedAt: new Date().toISOString(), jobId });
     let text = state.text.trim() || (resultText ?? '').trim();
-    if (state.killed) text = (text ? text + '\n\n' : '') + '(stopped by user)';
+    if (state.killed) text = (text ? text + '\n\n' : '') + (readJSON(path.join(jobDir(jobId), 'job.json'))?.status === 'done' ? '(stopped: job approved)' : '(stopped by user)');
     if (text) appendChat(cp.log, 'assistant', text);
     if ((code !== 0 && !state.killed) || (isError && !text)) {
       const msg = `claude exited with code ${code}. ${stderr.trim().split('\n').slice(-3).join(' ')}`.trim();
@@ -582,6 +582,10 @@ route('POST', '/api/jobs/([^/]+)/finalize', async (req, res, [rawId]) => {
   if (!/^[A-Za-z0-9._-]+\.mp4$/.test(file || '') || file === 'final.mp4') throw bad('bad version file');
   if (!fs.existsSync(path.join(P.output, id, file))) throw new HttpError(404, 'version not found');
   await runCli(['finalize', id, file]);
+  // Approved: everything stops (owner rule 2026-12-01). The chef chat of this job and its subagents are killed too.
+  const st = chats.get(chatKey(id));
+  if (st?.proc) { st.killed = true; st.proc.kill('SIGTERM'); }
+  if (studio && studio.jobId === id) killStudio();
   json(res, jobState(id));
 });
 

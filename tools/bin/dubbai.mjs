@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const P = {
@@ -67,6 +68,42 @@ function recompute(job) {
   job.progress.percent = total ? Math.round((done / total) * 100) : 0;
   const cur = job.stages.find((s) => !['done', 'skipped'].includes(s.status));
   job.progress.currentStage = cur ? cur.key : null;
+  if (job.status === 'done') { job.progress.percent = 100; job.progress.currentStage = null; job.progress.eta = null; }
+}
+
+// Approved job (owner rule 2026-12-01): everything stops and the job is 100%. Open stages are closed (running or
+// waiting -> done, pending or failed -> skipped), every agent is marked done, the ETA is cleared.
+function closeJob(j) {
+  const now = new Date().toISOString();
+  for (const s of j.stages) {
+    if (['done', 'skipped'].includes(s.status)) continue;
+    s.status = ['running', 'waiting_user'].includes(s.status) ? 'done' : 'skipped';
+    s.finishedAt = now;
+    s.note = noDash(`${s.note ? s.note + '; ' : ''}closed at approval`);
+  }
+  for (const a of j.agents) if (a.status !== 'done') { a.status = 'done'; a.updatedAt = now; }
+  j.status = 'done';
+  j.progress.eta = null;
+}
+
+// Stop every process still working on this job (renders, checks, studio): any process whose command line names the
+// job, except this process, its ancestors (the shell or chef that ran the command) and other dubbai.mjs calls.
+function stopJobProcesses(id) {
+  let rows;
+  try { rows = execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8' }).split('\n'); } catch { return []; }
+  const procs = rows.map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean).map((m) => ({ pid: +m[1], ppid: +m[2], cmd: m[3] }));
+  const byPid = new Map(procs.map((p) => [p.pid, p]));
+  const ancestors = new Set();
+  for (let pid = process.pid; pid > 1 && !ancestors.has(pid); pid = byPid.get(pid)?.ppid ?? 0) ancestors.add(pid);
+  const killed = [];
+  for (const p of procs) {
+    if (ancestors.has(p.pid) || !p.cmd.includes(id) || /dubbai\.mjs/.test(p.cmd)) continue;
+    try { process.kill(p.pid, 'SIGTERM'); killed.push(`${p.pid} ${p.cmd.slice(0, 80)}`); } catch { /* gone */ }
+  }
+  return killed;
+}
+function refuseIfDone(j, what) {
+  if (j.status === 'done') die(`job ${j.id} is approved (done): all work is stopped, ${what} refused. Stop now. To reopen: set-status ${j.id} review`);
 }
 export function writeJob(job) {
   job.updatedAt = new Date().toISOString();
@@ -103,7 +140,8 @@ const cmd = {
   eta <job> <text>                                   set human readable ETA
   version <job> <file> [notes]                       register output/<job>/<file> as a version
   next-version <job>                                 print next free output path (vN.mp4)
-  finalize <job> <vN.mp4>                            copy version to final.mp4, mark job done
+  finalize <job> <vN.mp4>                            copy version to final.mp4, mark job done, stop all work (close)
+  close <job>                                        stop all work on a done job: 100%, agents done, processes killed
   delete <job> [--outputs]                           delete progress/<job> (and output/<job> with --outputs)
   session-brief                                      summary of unfinished jobs (SessionStart hook)
   settings [key] [value]                             read or write assets/settings.json
@@ -181,6 +219,7 @@ const cmd = {
     const j = readJob(id);
     const s = j.stages.find((x) => x.key === key);
     if (!s) die(`unknown stage: ${key}`);
+    if (!['done', 'skipped'].includes(status)) refuseIfDone(j, `stage ${key} -> ${status}`);
     s.status = status;
     if (status === 'running' && !s.startedAt) s.startedAt = new Date().toISOString();
     if (['done', 'skipped', 'failed'].includes(status)) s.finishedAt = new Date().toISOString();
@@ -235,6 +274,7 @@ const cmd = {
 
   agent(id, name, status, task = '', model = '') {
     const j = readJob(id);
+    if (status !== 'done') refuseIfDone(j, `agent ${name} -> ${status}`);
     let a = j.agents.find((x) => x.name === name);
     if (!a) { a = { name, model: model || null, status, task: '', updatedAt: null }; j.agents.push(a); }
     a.status = status; if (task) a.task = noDash(task); if (model) a.model = model;
@@ -277,10 +317,22 @@ const cmd = {
     const src = path.join(P.output, id, path.basename(file));
     if (!fs.existsSync(src)) die(`not found: ${src}`);
     fs.copyFileSync(src, path.join(P.output, id, 'final.mp4'));
-    j.final = path.basename(file); j.status = 'done';
+    j.final = path.basename(file);
     const r = j.stages.find((s) => s.key === 'review'); r.status = 'done'; r.finishedAt = new Date().toISOString();
+    closeJob(j);
     writeJob(j);
     log(id, 'chef', `User approved ${j.final}; copied to output/${id}/final.mp4. Job done.`);
+    cmd.close(id);
+  },
+
+  close(id) {
+    // Stops all work on an approved job; finalize calls it, also safe to run again on any done job.
+    const j = readJob(id);
+    if (j.status !== 'done') die(`close: job ${id} is not done (status ${j.status}); approve a version with finalize first`);
+    closeJob(j);
+    writeJob(j);
+    const killed = stopJobProcesses(id);
+    log(id, 'chef', `Job closed: 100%, all stages and agents stopped${killed.length ? `, stopped processes: ${killed.join(' | ')}` : ''}`);
   },
 
   delete(id, ...flags) {
