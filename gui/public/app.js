@@ -301,11 +301,18 @@ async function renderJob(id) {
           k.subtitleStyle ? h('div', {}, h('b', {}, 'Subtitle style'), style?.name || k.subtitleStyle) : null));
       return;
     }
+    // A new job's form starts from the answers of the last saved kickoff (any job); values a new job.json already holds
+    // (default style, last language) are only fallbacks. A saved kickoff being edited keeps its own answers.
+    const last = state.lastKickoff || {};
+    const has = (o, key) => o[key] !== null && o[key] !== undefined && o[key] !== '';
+    const pick = (key) => (done ? (has(k, key) ? k[key] : last[key]) : (has(last, key) ? last[key] : k[key]));
+    const lastStyle = pick('subtitleStyle');
     const f = {
-      targetLanguage: k.targetLanguage || state.lastTargetLanguage || '',
-      dubbingType: k.dubbingType || '', useJargons: !!k.useJargons, jargonGroup: k.jargonGroup || '',
-      castingMode: k.castingMode || 'auto', subtitleStyle: k.subtitleStyle || styles.defaultStyle || '',
-      translateOnScreenText: !!k.translateOnScreenText,
+      targetLanguage: pick('targetLanguage') || state.lastTargetLanguage || '',
+      dubbingType: pick('dubbingType') || '', useJargons: !!pick('useJargons'), jargonGroup: pick('jargonGroup') || '',
+      castingMode: pick('castingMode') || 'auto',
+      subtitleStyle: (styles.styles.some((s) => s.id === lastStyle) ? lastStyle : null) || styles.defaultStyle || '',
+      translateOnScreenText: !!pick('translateOnScreenText'),
     };
     const langSel = h('select', {}, h('option', { value: '' }, 'Choose...'), LANGUAGES.map(([c, n]) => h('option', { value: c, selected: c === f.targetLanguage }, `${n} (${c})`)));
     const seg = (opts, val, onPick) => {
@@ -526,6 +533,7 @@ async function renderJob(id) {
         x.file.replace(/\.mp4$/, ''), state.job.final === x.file ? h('span', { class: 'ver-dot', title: 'approved' }) : null)));
     const meta = h('div', { class: 'row player-meta' },
       h('b', {}, o.file), o.isFinal ? h('span', { class: 'badge' }, 'final') : null, approved ? h('span', { class: 'badge light' }, 'approved') : null,
+      o.blurCheck ? h('span', { class: `badge blur-${o.blurCheck.status}`, title: `blur check ${o.blurCheck.status}: ${o.blurCheck.holes} hole(s), ${o.blurCheck.dismissed} dismissed` }, `blur ${o.blurCheck.status}`) : null,
       h('span', { class: 'muted small' }, `${fmtBytes(o.size)}  ·  ${fmtTime(o.mtime)}`), o.notes ? h('span', { class: 'small' }, o.notes) : null);
     const actions = h('div', { class: 'row' },
       h('a', { class: 'btn btn-sm', href: `${o.url}?download=1`, 'data-icon': 'download' }, 'Download'),

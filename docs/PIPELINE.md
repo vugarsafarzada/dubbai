@@ -77,14 +77,18 @@ kickoff `translateOnScreenText` is true.)
 - Log: the jargon group used, notable choices, every place a jargon was applied.
 
 ## 8. casting (voice-director, voiceover/both)
-- Read `assets/voice-cast/cast.json`. Only these voices.
-- `auto`: match each speaker (gender, age, energy, role) to a distinct cast voice. `manual`: chef asks the owner
-  with the speaker list, records the answers exactly (`confirmedByUser: true`).
+- Voices come from ElevenLabs through the MCP only (`creative_list_voices`, filters `languages`, `gender`, `age`).
+  `assets/voice-cast/cast.json` is an optional preferred list: check it first, use a fitting voice from it.
+- `auto`: the voice-director chooses ITSELF a distinct voice per speaker (gender, age, energy, role, good in the
+  target language), from cast.json or from the ElevenLabs account/library. An empty cast.json is never a blocker and
+  never a question for the owner. `manual`: chef asks the owner with the speaker list, records the answers exactly
+  (`confirmedByUser: true`).
 - Write `voices/voice_assignments.json`, then `py tools/pipeline/assignments_to_xlsx.py J` -> `.xlsx`.
 - Log every assignment and why.
 
 ## 9. tts (voice-director)
-- ElevenLabs MCP (preferred) or `node tools/elevenlabs/tts.mjs J` (REST fallback, needs `ELEVENLABS_API_KEY` in `.env`).
+- ElevenLabs MCP only (`creative_generate_speech`, see `tools/elevenlabs/README.md`). Never the REST API, never ask
+  for an API key. MCP not authorized: stage `waiting_user`, ask the owner to authorize `elevenlabs` with `/mcp`.
 - One clip per segment: `voices/tts/<segment id>.mp3`, model from `assets/settings.json` (`eleven_v3` for audio tags),
   voice from the assignment of the segment's speaker. Same voice settings for one speaker through the whole video.
 - Check each clip's duration against its slot: `py tools/pipeline/mix_audio.py J fit`. Too long: ask the translator
@@ -102,6 +106,20 @@ kickoff `translateOnScreenText` is true.)
 - `node tools/remotion/scripts/render.mjs J --notes "<notes>"` -> `output/J/vN.mp4` (registered as version).
 - QA: extract 3 frames during cues and look at them (text, letters like ə ş ğ ı, blur hides the old captions also
   in gaps between cues: OCR a gap frame, no old text must be readable), check audio streams.
+- Blur coverage QA runs AUTOMATICALLY at the end of `render.mjs` (subtitle/both with a blur): blur-only pass (muted, scale 1,
+  crf 28; scale 0.5 missed the known shirt-print hits, do not lower it) -> `render/qa/blur_only_vN.mp4`, OCR check ->
+  `render/qa/blur_check_vN.json` {status pass|holes|dismissed|error|skipped, holes[], checkedAt} and `versions[].blurCheck` in job.json.
+  Holes: loud warning, exit code 2, log "vN NOT READY for owner: blur holes ...", vN.mp4 stays. Fix the track and render a new version,
+  or after LOOKING at the frame dismiss a false hit (scene text): `render.mjs J --check-only vN --dismiss "8.0-8.25:shirt print"`
+  (no re-render of the video; reuses `blur_only_vN.mp4`, add `--rerender` to redo it; dismissals are kept). `--skip-blur-check` is
+  for debugging only (status skipped, logged). The chef never sends a version whose blurCheck is not pass or dismissed.
+- Manual blur coverage procedure (what the automation does): render a blur-only pass
+  (props copy with `subtitles: []`, `onscreenText: []`) into `progress/J/tmp/blur_only.mp4`, then
+  `tools/bin/py tools/pipeline/check_blur_coverage.py J --video progress/J/tmp/blur_only.mp4` (4 fps, Apple Vision on the
+  caption band). Every printed HOLE is old text readable at that time: patch `burned_in_track.json` (log it), rebuild
+  props, repeat until zero holes. Scene text in the band (shirt print) is a false hit: confirm by looking at the frame.
+- New cues are centered on the old caption line (`subtitleAnchor` in props = duration weighted median center of the
+  track boxes). Check frames: the old caption center must lie inside the new cue box.
 
 ## 12. review (chef)
 - Give the owner the path, ask for feedback (in Azerbaijani). Changes -> back to the right stage -> new version.

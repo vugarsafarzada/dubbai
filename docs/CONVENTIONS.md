@@ -104,6 +104,7 @@ every file produced. A fresh session must be able to resume from this log plus `
 - `status`: `kickoff | running | waiting_user | review | done | failed | paused`
 - `kickoff.dubbingType`: `subtitle | voiceover | both`
 - `kickoff.castingMode`: `auto | manual` (only for voiceover/both, else null)
+- `kickoff.subtitleStyleOverrides`: optional object deep-merged over the chosen style by `build-props.mjs` for this job only (example `{"position":{"marginPct":26.5}}`; `marginPct` is a % of video HEIGHT). Never edit the shared style file for one job.
 - `kickoff.translateOnScreenText`: `true | false`; true adds the `onscreen_text` stage (false skips it)
 - `kickoff.jargonGroup`: `<lang>/<group>` like `az/baku-street`, null when `useJargons` is false
 - stage `status`: `pending | running | done | skipped | failed | waiting_user`
@@ -228,6 +229,6 @@ assets/settings.json                  { lastTargetLanguage, defaultSubtitleStyle
 (assets/ content is private and git-ignored; defaults live in templates/assets/ and are copied by tools/bin/init.sh)
 assets/subtitle-styles/<id>.json      Subtitle style definitions (schema in assets/subtitle-styles/README.md)
 assets/fonts/                         Local font files (.ttf/.otf/.woff2) usable by styles
-assets/voice-cast/cast.json           The ONLY voices allowed for ElevenLabs dubbing
+assets/voice-cast/cast.json           Optional preferred ElevenLabs voices (auto casting may pick others via the MCP)
 assets/jargons/<lang>/<group>.json    Jargon dictionaries, one group per file, never mixed
 ```

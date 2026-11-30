@@ -1,6 +1,7 @@
 # ElevenLabs (voice-over)
 
-Two ways, same rules:
+Owner rule (2026-12-01): use the **MCP only**. The REST fallback below is retired: never use it and never ask the owner
+for an `ELEVENLABS_API_KEY`. If the MCP is not authorized, ask the owner to run `/mcp` and authorize `elevenlabs`.
 
 1. **ElevenLabs MCP** (preferred). Hosted server `https://api.elevenlabs.io/v1/mcp`, already in the owner's Claude
    config as `elevenlabs`. It uses OAuth: the owner must authorize it once with `/mcp` in an interactive Claude Code
@@ -12,7 +13,7 @@ Two ways, same rules:
    Generations land on an ElevenLabs flow: create one flow per job (`creative_create_flow`) and reuse its id.
    Never repeat a generation call to retry (it charges again). Save generated audio into
    `progress/<JOB_ID>/voices/tts/<segment id>.mp3` (download it there if the tool returns a URL).
-2. **REST fallback**: `node tools/elevenlabs/tts.mjs <JOB_ID> [--only s0001,s0002] [--force] [--dry-run]`
+2. **REST fallback (retired, do not use)**: `node tools/elevenlabs/tts.mjs <JOB_ID> [--only s0001,s0002] [--force] [--dry-run]`
    Needs `ELEVENLABS_API_KEY` in `ROOT/.env` (see `.env.example`). Skips clips that already exist unless `--force`.
    Writes `voices/tts/manifest.json` (voice + text per clip). Enforces: only voices from `assets/voice-cast/cast.json`,
    voice per speaker from `voices/voice_assignments.json`.

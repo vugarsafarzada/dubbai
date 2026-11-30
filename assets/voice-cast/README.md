@@ -1,6 +1,8 @@
 # Voice cast (ElevenLabs)
 
-`cast.json` is the dubbing cast. The voice-director may ONLY use voices listed here.
+`cast.json` is an optional list of preferred voices. In `auto` casting the voice-director checks it first, but if it
+is empty or has no fitting voice it picks a voice itself from ElevenLabs via the MCP (`creative_list_voices`).
+An empty cast is never a blocker (owner rule 2026-12-01).
 Use the ElevenLabs **voice_id** as the key (names can repeat or change; ids do not). Keep a readable `name` too.
 
 ```json

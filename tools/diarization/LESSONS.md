@@ -22,3 +22,4 @@ Format: `YYYY-MM-DD: symptom -> cause -> fix`
 - 2026-11-30: `tools/cache/speechbrain/spkrec-ecapa-voxceleb/*` are absolute symlinks into the HF cache -> moving the
   repo breaks them -> delete `tools/cache/speechbrain` after a move, the next run recreates the links.
 - 2026-11-30: auto speaker count merged 2 similar-pitch speakers in short 12 s clip (intraSim 0.555) -> short clips have too little speech for clustering -> pass --num-speakers N when dialogue obviously has more people.
+- 2026-12-01: short single-speaker clip, ecapa auto count invented 2 extra speakers from mid-sentence splits -> for monologues pass --num-speakers 1 (or merge afterwards).

@@ -222,7 +222,10 @@ const cmd = {
       else if (os.status === 'skipped') os.status = 'pending';
     }
     if (j.kickoff.targetLanguage) {
-      const st = readSettings(); st.lastTargetLanguage = j.kickoff.targetLanguage; writeSettings(st);
+      const st = readSettings(); st.lastTargetLanguage = j.kickoff.targetLanguage;
+      // the whole answer set is the default for the next job's kickoff (GUI form and the chef's questions)
+      if (j.kickoff.dubbingType) st.lastKickoff = { ...j.kickoff };
+      writeSettings(st);
     }
     writeJob(j);
     log(id, 'chef', `Kickoff updated: ${JSON.stringify(j.kickoff)}`);

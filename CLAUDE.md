@@ -23,7 +23,14 @@ Owner's original spec (Azerbaijani): `docs/SPEC_ORIGINAL.md`. Contract for files
    (always via `node tools/bin/dubbai.mjs log`). Every decision, step, error, fix and every agreement with the owner.
    The goal: a brand new session can resume a half-finished job from the log and `job.json` alone.
 5. **Never overwrite outputs**: renders are `output/<JOB_ID>/v1.mp4, v2.mp4, ...`; the approved one is copied to `final.mp4`.
-6. **Only cast voices**: ElevenLabs voices come ONLY from `assets/voice-cast/cast.json`. Never any other voice.
+6. **Voices and TTS go through the ElevenLabs MCP only** (owner rule 2026-12-01). Never use the REST API or ask the
+   owner for an `ELEVENLABS_API_KEY`. If the MCP is not authorized in the session, the only ask is: authorize
+   `elevenlabs` with `/mcp`.
+   - Casting `auto`: the voice-director picks the voices ITSELF from ElevenLabs (account + library, via the MCP
+     `creative_list_voices`), matched by gender, age, energy, language. `assets/voice-cast/cast.json` is only an
+     optional list of preferred voices: use a fitting one from it first, but an empty cast is NEVER a blocker and
+     never a reason to ask the owner.
+   - Casting `manual`: the owner names the voices; record them exactly.
 7. **One voice per person for the whole video**: every original speaker gets exactly one cast voice, recorded in
    `voices/voice_assignments.json` + `.xlsx` before any TTS.
 8. **Jargon groups never mix**: only the single group chosen at kickoff (`<lang>/<group>`) may be used, and only
@@ -59,7 +66,9 @@ Owner's original spec (Azerbaijani): `docs/SPEC_ORIGINAL.md`. Contract for files
 ## 3. Kickoff questions (ask in this order, all at once if the owner prefers)
 
 1. **Target language** (one language only). Offer the last used one first: `node tools/bin/dubbai.mjs settings lastTargetLanguage`.
-   It is remembered automatically when kickoff is saved.
+   It is remembered automatically when kickoff is saved. The whole last answer set is in
+   `node tools/bin/dubbai.mjs settings lastKickoff`: offer every answer below as the default ("same as last time?"),
+   the GUI kickoff form is prefilled with it too.
 2. **Dubbing type**: `Subtitle` | `VoiceOver` | `Both`.
 3. **Use jargons?** yes/no. If yes: which group in `assets/jargons/<targetLanguage>/` (list them). If none exist, say so
    and offer to create one. If no: plain, correct, natural translation.
@@ -82,7 +91,8 @@ then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
   on screen and only over that caption's own box (`subtitles/burned_in_track.json`, from `track_burned_subs.py`).
   Never one wide static blur for the whole video, never an opaque or tinted cover box (owner rules: both look bad).
   Strength `burnedInBlurPx` in `assets/settings.json`. The new subtitles sit centered on the caption band, drawn with
-  the chosen style on top. The old text must be unreadable at every frame. Every style works with blur.
+  the chosen style on top. The old text must be unreadable at every frame (verify with `tools/pipeline/check_blur_coverage.py`, see PIPELINE section 11).
+  A one-line new cue lies exactly ON the blurred old caption (vertically centered on it), never below or above it. Every style works with blur.
 - Sizes: style `fontSizePct` and px values are relative to the video's SHORTER side, so a style looks the same on 16:9
   and vertical 9:16 videos (check with the 9:16 toggle in the GUI style preview).
 - On-screen text (kickoff `translateOnScreenText`): `detect_onscreen_text.py` finds overlay texts, the visual-analyst
@@ -94,7 +104,8 @@ then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
 ### VoiceOver (studio level, like TV dubbing)
 - Whisper transcript -> diarization (how many different people speak) -> translation -> casting -> ElevenLabs TTS
   -> placed with correct timing in Remotion -> export.
-- **Casting**: count the distinct original speakers. Each gets one cast voice (gender, age, energy matched).
+- **Casting**: count the distinct original speakers. Each gets one voice (gender, age, energy matched); in `auto`
+  mode the voice-director chooses it from ElevenLabs via the MCP (rule 6), the owner is not asked.
   Write `voices/voice_assignments.json`, then `tools/bin/py tools/pipeline/assignments_to_xlsx.py <JOB_ID>`.
   In `manual` mode show the owner the speaker list (label, gender, age, sample times) and record exactly what they say.
 - **Emotions matter**: detect the emotion and delivery of every line (from words, punctuation, audio cues and frames)
@@ -123,6 +134,7 @@ then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
 
 - Render: `node tools/remotion/scripts/render.mjs <JOB_ID> --notes "<what changed>"` creates the next `vN.mp4`
   (add `--rebuild` after any change to translation, clips, style or region).
+- Render runs the whole-video blur check automatically (`versions[].blurCheck` in job.json); never send the owner a version whose blurCheck is not `pass` or `dismissed` (exit code 2 = blur holes).
 - Show the owner the path, ask for feedback. Changes -> new version, never overwrite.
 - Approved: `node tools/bin/dubbai.mjs finalize <JOB_ID> vN.mp4` (copies to `final.mp4`, marks job done).
 - One click editor: GUI "Open in Remotion" or

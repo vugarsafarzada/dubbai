@@ -370,3 +370,8 @@ legend label { display: inline-flex; gap: 6px; align-items: center; cursor: poin
 .embed-status { margin-top: 6px; }
 .embed-status.ok { color: var(--text); }
 .embed-status.err { color: var(--accent); font-weight: 600; }
+
+/* blur check status badges (flat colors) */
+.badge.blur-pass, .badge.blur-dismissed { background: #2e7d4f; color: #fff; }
+.badge.blur-holes, .badge.blur-error { background: #c0392b; color: #fff; }
+.badge.blur-skipped { background: var(--muted); color: var(--bg); }

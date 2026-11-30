@@ -181,7 +181,7 @@ function listOutputs(id, job) {
   return files.sort((a, b) => (b === 'final.mp4') - (a === 'final.mp4') || vnum(a) - vnum(b) || a.localeCompare(b)).map((f) => {
     const st = fs.statSync(path.join(dir, f));
     const v = (job.versions || []).find((x) => x.file === f);
-    return { file: f, size: st.size, mtime: st.mtime.toISOString(), notes: v?.notes ?? '', registered: !!v,
+    return { file: f, size: st.size, mtime: st.mtime.toISOString(), notes: v?.notes ?? '', blurCheck: v?.blurCheck ?? null, registered: !!v,
       isFinal: f === 'final.mp4', approved: job.final === f, url: `/media/output/${encodeURIComponent(id)}/${encodeURIComponent(f)}` };
   });
 }
@@ -201,6 +201,7 @@ function jobState(id) {
     chatRunning: chats.has(chatKey(id)),
     remotion: remotionStatus(),
     lastTargetLanguage: readSettings().lastTargetLanguage ?? null,
+    lastKickoff: readSettings().lastKickoff ?? null,
   };
 }
 
