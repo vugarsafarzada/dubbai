@@ -6,6 +6,7 @@ import { renderAssetsPage } from './assets.js';
 
 const main = document.getElementById('main');
 const jobListEl = document.getElementById('job-list');
+const styleNavEl = document.getElementById('style-subnav');
 let jobs = [];
 let cleanup = null; // teardown of the current page
 
@@ -22,6 +23,27 @@ async function refreshJobs() {
   }) : [h('div', { class: 'empty' }, 'No jobs yet.')]));
 }
 setInterval(refreshJobs, 3000);
+
+// Subtitle styles as sub-items of the "Subtitle styles" nav entry.
+// The styles page keeps this in sync with a 'styles-nav' event ({ activeId, unsaved }).
+let styleNavState = { activeId: null, unsaved: null };
+async function refreshStyleNav() {
+  let styles = [];
+  try { ({ styles } = await api('GET', '/api/styles')); } catch { return; }
+  const onStyles = location.hash.startsWith('#/styles');
+  const items = styles.map((st) => h('a', {
+    class: `subnav-item${onStyles && !styleNavState.unsaved && styleNavState.activeId === st.id ? ' active' : ''}`,
+    href: `#/styles/${encodeURIComponent(st.id)}`,
+    title: `${st.id}  ·  ${st.canCoverBurnedIn ? 'covers burned-in subtitles' : 'cannot cover burned-in subtitles'}  ·  ${st.fontFamily}`,
+    onclick: (e) => {
+      // already on the styles page: let it switch in place (keeps the unsaved-changes check)
+      if (window.dubbaiStyles && location.hash.startsWith('#/styles')) { e.preventDefault(); window.dubbaiStyles.select(st.id); }
+    },
+  }, h('span', { class: 'nm' }, st.name || st.id), st.canCoverBurnedIn ? null : h('span', { class: 'subnav-note' }, 'no cover')));
+  if (onStyles && styleNavState.unsaved) items.unshift(h('span', { class: 'subnav-item active' }, h('span', { class: 'nm' }, styleNavState.unsaved), h('span', { class: 'subnav-note' }, 'unsaved')));
+  styleNavEl.replaceChildren(...items);
+}
+window.addEventListener('styles-nav', (e) => { styleNavState = { activeId: null, unsaved: null, ...e.detail }; refreshStyleNav(); });
 
 function currentJobId() {
   const m = /^#\/job\/(.+)$/.exec(location.hash);
@@ -47,6 +69,7 @@ async function route() {
     main.replaceChildren(h('div', { class: 'notice' }, e.message));
   }
   refreshJobs();
+  refreshStyleNav();
 }
 window.addEventListener('hashchange', route);
 route();

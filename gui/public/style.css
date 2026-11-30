@@ -54,6 +54,13 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
 .nav a { text-decoration: none; padding: 7px 10px; border-radius: 8px; color: var(--muted); }
 .nav a:hover { background: var(--soft); color: var(--text); }
 .nav a.active { background: var(--panel); color: var(--text); }
+.subnav { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px 19px; padding-left: 10px; border-left: 1px solid var(--line-strong); }
+.subnav:empty { display: none; }
+.subnav-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-decoration: none; padding: 5px 9px; border-radius: 7px; color: var(--muted); font-size: 13px; cursor: pointer; }
+.subnav-item .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subnav-item:hover { background: var(--soft); color: var(--text); }
+.subnav-item.active { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
+.subnav-note { flex: none; font-size: 10.5px; color: var(--muted); font-weight: 500; }
 .side-head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding: 8px 6px 0; }
 .job-list { display: flex; flex-direction: column; gap: 6px; }
 .job-item {

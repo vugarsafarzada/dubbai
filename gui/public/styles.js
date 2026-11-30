@@ -129,22 +129,18 @@ export async function renderStylesPage(main) {
   let cur = null; let isNew = false; let dirty = false;
   let previewText = DEFAULT_TEXT; let showBurned = false;
 
-  const listEl = h('div', { class: 'style-list' });
   const editor = h('div', { class: 'stack' });
   main.append(
     h('div', { class: 'page-head' },
       h('div', {}, h('h1', {}, 'Subtitle styles'), h('div', { class: 'sub' }, 'Saved to assets/subtitle-styles/<id>.json. Sizes are relative to the video, px values are at 1080p.')),
       h('button', { class: 'btn btn-accent', onclick: () => startNew(TEMPLATE), 'data-icon': 'plus' }, 'New style')),
-    h('div', { class: 'styles-layout' }, listEl, editor));
+    editor);
 
+  // the style list is rendered in the sidebar (app.js) as sub-items of "Subtitle styles"
   function drawList() {
-    listEl.replaceChildren(...styles.map((s) => h('div', { class: `style-item${cur && !isNew && cur.id === s.id ? ' active' : ''}`, onclick: () => select(s.id) },
-      h('div', { class: 'nm' }, s.name || s.id), h('div', { class: 'muted small mono' }, s.id),
-      h('div', { class: 'tags' },
-        s.id === defaultStyle ? h('span', { class: 'tag' }, 'default') : null,
-        s.canCoverBurnedIn ? h('span', { class: 'tag ok' }, 'covers burned-in') : h('span', { class: 'tag' }, 'no cover'),
-        h('span', { class: 'tag' }, s.fontFamily)))));
-    if (isNew) listEl.prepend(h('div', { class: 'style-item active' }, h('div', { class: 'nm' }, cur.name || 'New style'), h('div', { class: 'muted small' }, 'unsaved')));
+    const activeId = cur && !isNew ? cur.id : null;
+    if (activeId) history.replaceState(null, '', `#/styles/${encodeURIComponent(activeId)}`);
+    window.dispatchEvent(new CustomEvent('styles-nav', { detail: { activeId, unsaved: isNew ? (cur.name || 'New style') : null } }));
   }
   const okToLeave = () => !dirty || confirm('Discard unsaved changes to this style?');
   function select(id) {
@@ -312,7 +308,13 @@ export async function renderStylesPage(main) {
 
   const beforeUnload = (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', beforeUnload);
-  if (styles.length) { cur = normalize(styles.find((s) => s.id === defaultStyle) || styles[0]); }
+  const wanted = decodeURIComponent((/^#\/styles\/(.+)$/.exec(location.hash) || [])[1] || '');
+  if (styles.length) { cur = normalize(styles.find((s) => s.id === wanted) || styles.find((s) => s.id === defaultStyle) || styles[0]); }
+  window.dubbaiStyles = { select };
   drawList(); drawEditor();
-  return () => { window.removeEventListener('beforeunload', beforeUnload); resizeObs?.disconnect(); };
+  return () => {
+    window.removeEventListener('beforeunload', beforeUnload); resizeObs?.disconnect();
+    delete window.dubbaiStyles;
+    window.dispatchEvent(new CustomEvent('styles-nav', { detail: {} }));
+  };
 }
