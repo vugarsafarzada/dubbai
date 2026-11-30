@@ -13,7 +13,6 @@
   --accent-fill-hover: #ffbf69;
   --on-accent: #17302f;         /* text on accent-fill */
   --accent-deep: #2ec4b6;
-  --grad: linear-gradient(90deg, #2ec4b6, #ffbf69, #ff9f1c);
   --line: rgba(23, 48, 47, 0.11);
   --line-strong: rgba(23, 48, 47, 0.22);
   --soft: rgba(46, 196, 182, 0.10);
@@ -50,7 +49,7 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
   display: flex; flex-direction: column; gap: 12px; min-height: 0;
 }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 18px; padding: 2px 6px 6px; }
-.brand-mark { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, #ff9f1c, #2ec4b6); display: grid; place-items: center; font-size: 13px; color: var(--on-accent); }
+.brand-mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent-fill); display: grid; place-items: center; font-size: 13px; color: var(--on-accent); }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav a { text-decoration: none; padding: 7px 10px; border-radius: 8px; color: var(--muted); }
 .nav a:hover { background: var(--soft); color: var(--text); }
@@ -115,7 +114,7 @@ textarea { resize: vertical; }
 
 /* ---------- progress, chips ---------- */
 .bar { height: 6px; background: rgba(23, 48, 47, 0.1); border-radius: 99px; overflow: hidden; }
-.bar > i { display: block; height: 100%; background: var(--grad); border-radius: 99px; transition: width 0.4s ease; }
+.bar > i { display: block; height: 100%; background: var(--accent-fill); border-radius: 99px; transition: width 0.4s ease; }
 .bar.big { height: 12px; }
 .chip {
   display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 9px;
@@ -249,11 +248,10 @@ td input, td select { width: 100%; padding: 5px 7px; }
 @media (min-height: 950px) { .preview-wrap { position: sticky; top: -24px; z-index: 2; } }
 .frame {
   position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; container-type: inline-size;
-  background:
-    radial-gradient(ellipse at 28% 38%, rgba(235, 94, 40, 0.35), transparent 45%),
-    radial-gradient(ellipse at 75% 30%, rgba(204, 197, 185, 0.28), transparent 40%),
-    linear-gradient(180deg, #3a3632 0%, #4f4943 50%, #8c8379 72%, #b3aa9e 86%, #7d756c 100%);
+  background: #4f4943; /* flat fake video frame: sky (this) + ground (::after), no gradients */
 }
+.frame::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 48%; background: #8c8379; }
+.frame > * { z-index: 1; }
 .frame .scene-a { position: absolute; left: 12%; bottom: 0; width: 16%; height: 62%; background: #1b1a18; border-radius: 45% 45% 0 0; opacity: 0.9; }
 .frame .scene-b { position: absolute; right: 18%; bottom: 0; width: 14%; height: 55%; background: #22201e; border-radius: 45% 45% 0 0; opacity: 0.9; }
 .frame .scene-h { position: absolute; left: 0; right: 0; top: 52%; height: 1px; background: rgba(255, 252, 242, 0.12); }

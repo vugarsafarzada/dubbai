@@ -51,3 +51,10 @@ The GUI never writes `job.json` itself; every job change goes through `tools/bin
 | GET | /media/<output, progress, input or assets path> | file serving with HTTP Range support (`?download=1` to download) |
 
 Write requests must send the header `X-DubbAI: 1` (CSRF guard). Paths are checked to stay inside the project root.
+
+## Design rules (owner)
+
+- Never use gradient backgrounds anywhere in the GUI (no `linear-gradient`, `radial-gradient`,
+  `conic-gradient`). Flat colors only. Check: `grep -rn "gradient(" gui/public` must find nothing.
+- All colors come from the tokens in `:root` of `gui/public/style.css`. When the owner gives a new palette,
+  change the tokens (and the favicon in `index.html`), not individual rules.
