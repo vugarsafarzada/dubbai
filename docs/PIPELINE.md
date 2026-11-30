@@ -1,0 +1,87 @@
+# DubbAI pipeline (exact steps per stage)
+
+All commands run from the repo root. `J` = the JOB_ID. `dubbai` = `node tools/bin/dubbai.mjs`.
+`py` = `tools/bin/py` (venv Python with model caches inside `tools/cache/`).
+
+Each stage owner, at start: `dubbai agent J <agent> active "<task>" <model>` + `dubbai stage J <key> running`.
+At end: `dubbai stage J <key> done "<one line result>"` + `dubbai agent J <agent> done` + report to the chef.
+On failure: `dubbai stage J <key> failed "<reason>"`, log the error, try the fix from `tools/<tool>/LESSONS.md`,
+report to the chef. Waiting for the owner: `dubbai stage J <key> waiting_user "<question>"`.
+
+```
+intake -> kickoff -> ┬ audio_separation ┐
+                     ├ transcription ───┼-> diarization -> translation ┬-> casting -> tts -> mix ┬-> render -> review
+                     └ subtitle_region ─┘                               └───────────────────────┘
+```
+(`subtitle_region` only for subtitle/both; `casting`, `tts`, `mix` only for voiceover/both.)
+
+## 1. intake (media-engineer)
+- Link: `tools/bin/download.sh "<url>"` prints the downloaded path inside `input/`.
+- `dubbai new "<input path>" [--url <url>]` -> J. Launch the supervisor for J.
+- `py tools/pipeline/extract_audio.py J` -> `source/probe.json`, `audio/original.wav`, `audio/original_16k_mono.wav`.
+- Log duration, resolution, fps, audio channels, language guess if obvious.
+
+## 2. kickoff (chef)
+- Questions in `CLAUDE.md` section 3. Save with `dubbai kickoff J '<json>'`, then `dubbai stage J kickoff done`.
+- Supervisor writes an ETA estimate: `dubbai eta J "about 25 min"` (rule of thumb: 1.5x video length for subtitle,
+  3x for voiceover, plus owner wait time).
+
+## 3. audio_separation (audio-engineer)
+- `py tools/pipeline/separate.py J` -> `audio/vocals.wav`, `audio/ambient.wav` (demucs htdemucs).
+- Listen-check by stats: ambient must not be silent if the video has music/effects; log RMS of both stems.
+
+## 4. transcription (transcriber)
+- `py tools/pipeline/transcribe.py J [--language xx]` -> `transcript/whisper.raw.json`, `transcript/segments.json`.
+- Read the transcript once fully; fix obvious mishearings using context (log each fix).
+
+## 5. diarization (transcriber)
+- `py tools/pipeline/diarize.py J [--num-speakers N]` -> `speaker` filled in segments, `transcript/speakers.json`,
+  `transcript/speaker_samples/SPKn.wav`.
+- Fill `label`, `gender`, `ageRange` for each speaker: ask the visual-analyst to grab frames at the speaker's sample
+  segments (`ffmpeg -ss <t> -i source/input.* -frames:v 1 tmp/spk1_a.png`) and describe who is talking.
+- Sanity-check: same person must keep the same id through the video. Merge/split clusters if wrong (log it).
+- Emotion per segment: transcriber writes a first guess into `segments[].emotion` (from text, punctuation, loudness).
+
+## 6. subtitle_region (visual-analyst, subtitle/both only, parallel with 3 to 5)
+- `py tools/pipeline/detect_burned_subs.py J` -> `subtitles/burned_in_region.json`.
+- Look at 2 to 3 frames in `subtitles/frames/` to confirm. If detected and the kickoff style has
+  `canCoverBurnedIn: false`: tell the chef immediately (owner must choose another style).
+
+## 7. translation (translator)
+- Input: `transcript/segments.json`, `transcript/speakers.json`, kickoff, jargon group file (only if `useJargons`).
+- Output: `translation/translation.<lang>.json` (schema in CONVENTIONS): per segment `target` (natural translation),
+  `subtitle` (cue text respecting line rules), `tts` (target + ElevenLabs v3 emotion tags), `emotion`, `jargonUsed`.
+- Length budget: spoken target should take about the same time as the original segment (target syllables per second
+  close to the original). Mark tight segments with `"tight": true`.
+- Keep names, brands, numbers correct. Never use the em dash.
+- Log: the jargon group used, notable choices, every place a jargon was applied.
+
+## 8. casting (voice-director, voiceover/both)
+- Read `assets/voice-cast/cast.json`. Only these voices.
+- `auto`: match each speaker (gender, age, energy, role) to a distinct cast voice. `manual`: chef asks the owner
+  with the speaker list, records the answers exactly (`confirmedByUser: true`).
+- Write `voices/voice_assignments.json`, then `py tools/pipeline/assignments_to_xlsx.py J` -> `.xlsx`.
+- Log every assignment and why.
+
+## 9. tts (voice-director)
+- ElevenLabs MCP (preferred) or `node tools/elevenlabs/tts.mjs J` (REST fallback, needs `ELEVENLABS_API_KEY` in `.env`).
+- One clip per segment: `voices/tts/<segment id>.mp3`, model from `assets/settings.json` (`eleven_v3` for audio tags),
+  voice from the assignment of the segment's speaker. Same voice settings for one speaker through the whole video.
+- Check each clip's duration against its slot: `py tools/pipeline/mix_audio.py J fit`. Too long: ask the translator
+  for a shorter line and regenerate; small overflow: atempo up to 1.15.
+- Log every regeneration and why.
+
+## 10. mix (audio-engineer, voiceover/both)
+- `py tools/pipeline/mix_audio.py J` -> `audio/dub_mix.wav` (preview and fallback). Remotion does the final mix with
+  the same rules (ambient full, original vocals ducked, dub clips on top).
+- Check: no clipping (peak < -1 dBFS), dub voice clearly above the original voices, ambient still present.
+
+## 11. render (remotion-engineer)
+- `node tools/remotion/scripts/build-props.mjs J` -> `render/props.json` (+ media symlinks in `render/public/`).
+  Exit code 3 = burned-in subs cannot be covered by the chosen style: chef asks the owner for another style.
+- `node tools/remotion/scripts/render.mjs J --notes "<notes>"` -> `output/J/vN.mp4` (registered as version).
+- QA: extract 3 frames during cues and look at them (text, letters like ə ş ğ ı, cover box), check audio streams.
+
+## 12. review (chef)
+- Give the owner the path, ask for feedback (in Azerbaijani). Changes -> back to the right stage -> new version.
+- Approved: `dubbai finalize J vN.mp4`. Supervisor writes the final summary in the log.

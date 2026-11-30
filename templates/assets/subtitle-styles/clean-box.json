@@ -1,0 +1,18 @@
+{
+  "id": "clean-box",
+  "name": "Clean Box",
+  "description": "White text on an opaque dark box. Can fully cover burned-in subtitles.",
+  "fontFamily": "Inter",
+  "fontSource": "google",
+  "fontWeight": 700,
+  "fontSizePct": 4.6,
+  "lineHeight": 1.25,
+  "textTransform": "none",
+  "color": "#fffcf2",
+  "stroke": { "enabled": false, "color": "#000000", "widthPx": 0 },
+  "shadow": { "enabled": false, "color": "#000000", "blurPx": 0, "offsetYPx": 0 },
+  "background": { "enabled": true, "color": "#252422", "opacity": 1, "paddingXPct": 1.6, "paddingYPct": 0.8, "radiusPx": 10 },
+  "position": { "anchor": "bottom", "marginPct": 7, "maxWidthPct": 86, "align": "center" },
+  "maxLines": 2,
+  "canCoverBurnedIn": true
+}

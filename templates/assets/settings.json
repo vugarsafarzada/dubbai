@@ -1,0 +1,12 @@
+{
+  "lastTargetLanguage": null,
+  "defaultSubtitleStyle": "clean-box",
+  "originalVocalsDuckDb": -20,
+  "originalVocalsGapDb": -8,
+  "ambientDb": 0,
+  "whisperModel": "mlx-community/whisper-large-v3-turbo",
+  "elevenlabsModel": "eleven_v3",
+  "guiPort": 4747,
+  "remotionStudioPort": 3123,
+  "chefPermissionMode": "bypassPermissions"
+}

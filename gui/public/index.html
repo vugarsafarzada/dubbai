@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DubbAI</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23eb5e28'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='700' font-size='16' text-anchor='middle' fill='%23fffcf2'%3EDA%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <aside id="sidebar">
+    <a class="brand" href="#/"><span class="brand-mark">DA</span><span>DubbAI</span></a>
+    <nav class="nav">
+      <a href="#/" data-nav="home">Overview</a>
+      <a href="#/chat" data-nav="chat">Chef chat</a>
+      <a href="#/styles" data-nav="styles">Subtitle styles</a>
+      <a href="#/assets" data-nav="assets">Assets</a>
+    </nav>
+    <a class="btn btn-accent btn-block" href="#/new">+ New job</a>
+    <div class="side-head">Jobs</div>
+    <div id="job-list" class="job-list"></div>
+  </aside>
+  <main id="main"></main>
+  <div id="toasts"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

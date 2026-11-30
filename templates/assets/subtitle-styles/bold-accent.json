@@ -1,0 +1,18 @@
+{
+  "id": "bold-accent",
+  "name": "Bold Accent",
+  "description": "Big bold uppercase text on an orange box for short social clips. Can cover burned-in subtitles.",
+  "fontFamily": "Montserrat",
+  "fontSource": "google",
+  "fontWeight": 800,
+  "fontSizePct": 5.4,
+  "lineHeight": 1.15,
+  "textTransform": "uppercase",
+  "color": "#fffcf2",
+  "stroke": { "enabled": false, "color": "#000000", "widthPx": 0 },
+  "shadow": { "enabled": false, "color": "#000000", "blurPx": 0, "offsetYPx": 0 },
+  "background": { "enabled": true, "color": "#eb5e28", "opacity": 1, "paddingXPct": 1.8, "paddingYPct": 0.9, "radiusPx": 14 },
+  "position": { "anchor": "bottom", "marginPct": 12, "maxWidthPct": 80, "align": "center" },
+  "maxLines": 2,
+  "canCoverBurnedIn": true
+}

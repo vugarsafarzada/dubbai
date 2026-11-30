@@ -1,0 +1,197 @@
+# DubbAI Conventions (the contract)
+
+Every agent, script and the GUI follow this file. If you change a format here, update every consumer
+(`tools/bin/dubbai.mjs`, `gui/`, `tools/remotion/`, `.claude/agents/*`).
+
+Hard rule: never use the em dash character (U+2014) anywhere: code, docs, subtitles, translations, logs, UI.
+Use a plain hyphen, comma, colon or parentheses instead. `tools/bin/dubbai.mjs lint-dash` checks for it.
+
+## 1. Root layout
+
+```
+DubbAI/
+  CLAUDE.md            Rules for the chef (orchestrator). Read first, every session.
+  AGENTS.md            Same rules for Codex and other AIs (points to CLAUDE.md).
+  docs/                Pipeline, kickoff, conventions, subagent matrix.
+  .claude/agents/      Subagent definitions (supervisor + one per tool/domain).
+  input/               Raw content the user gives. One file (or folder) per job.
+  progress/<JOB_ID>/   All work files of one job. Agents never look outside their job folder.
+  output/<JOB_ID>/     Rendered results: v1.mp4, v2.mp4, ..., final.mp4.
+  tools/               Installed tools, wrappers, usage rules, LESSONS.md per tool.
+  assets/              Reusable things: settings, subtitle styles, fonts, voice cast, jargons.
+  gui/                 Local web UI (http://localhost:4747).
+```
+
+## 2. Job ID
+
+`JOB_ID = <YYYY-MM-DD>-<HH-MM>_<input-name>`
+
+- Date and time are local time of job creation.
+- `<input-name>` is the input file name without extension, lower-cased, spaces and unsafe characters
+  replaced by `-`, collapsed, max 60 chars. Example: input `My Clip (1).mp4` at 2026-11-30 14:30
+  gives `2026-11-30-14-30_my-clip-1`.
+- The same JOB_ID is used for `progress/<JOB_ID>/` and `output/<JOB_ID>/`.
+- Create jobs only with `node tools/bin/dubbai.mjs new <input>` so naming is always identical.
+
+## 3. progress/<JOB_ID>/ layout
+
+```
+job.json                 Machine state (schema below). Single source of truth for GUI and resume.
+PROGRESS_LOG.md          Human readable log. Every decision, step, user agreement.
+source/                  input.<ext> (symlink to input/...), probe.json (ffprobe output)
+audio/                   original.wav, vocals.wav, ambient.wav (demucs), dub_mix.wav (optional)
+transcript/              whisper.raw.json, segments.json, speakers.json
+translation/             translation.<lang>.json
+subtitles/               burned_in_region.json, frames/ (sampled frames for OCR)
+voices/                  voice_assignments.json, voice_assignments.xlsx, tts/<segment_id>.mp3
+render/                  props.json, public/ (symlinks to media for Remotion), renders/
+agents/                  messages.jsonl (agent to agent dialog), <agent>.md scratch notes
+chat/                    chat.jsonl (GUI chat with the chef)
+tmp/                     Throwaway files of tools.
+```
+
+Tool exports always go into the job folder, never into the repo root or `/tmp`.
+
+## 4. PROGRESS_LOG.md format
+
+One line per entry, append only:
+
+```
+YYYY-MM-DD_HH:MM:SS: [agent] message
+```
+
+Example: `2026-11-30_14:32:05: [supervisor] Kickoff done: target=az, type=both, jargons=on(az/baku-street), casting=auto`
+
+Always write through `node tools/bin/dubbai.mjs log <JOB_ID> <agent> "<message>"`.
+Log: every step start/finish, every decision and why, every user answer, every error and fix,
+every file produced. A fresh session must be able to resume from this log plus `job.json` alone.
+
+## 5. job.json schema
+
+```json
+{
+  "id": "2026-11-30-14-30_my-clip-1",
+  "inputName": "My Clip (1).mp4",
+  "inputPath": "input/My Clip (1).mp4",
+  "source": { "type": "file", "url": null },
+  "createdAt": "2026-11-30T14:30:00.000Z",
+  "updatedAt": "2026-11-30T14:35:00.000Z",
+  "status": "kickoff",
+  "kickoff": {
+    "targetLanguage": null,
+    "dubbingType": null,
+    "useJargons": null,
+    "jargonGroup": null,
+    "castingMode": null,
+    "subtitleStyle": null
+  },
+  "stages": [
+    { "key": "intake", "title": "Intake", "weight": 5, "status": "done",
+      "agent": "media-engineer", "startedAt": "...", "finishedAt": "...", "note": "" }
+  ],
+  "progress": { "percent": 5, "currentStage": "kickoff", "eta": null },
+  "agents": [
+    { "name": "supervisor", "model": "opus", "status": "active", "task": "Tracking job", "updatedAt": "..." }
+  ],
+  "versions": [ { "file": "v1.mp4", "createdAt": "...", "notes": "first render" } ],
+  "final": null,
+  "outputDir": "output/2026-11-30-14-30_my-clip-1"
+}
+```
+
+- `status`: `kickoff | running | waiting_user | review | done | failed | paused`
+- `kickoff.dubbingType`: `subtitle | voiceover | both`
+- `kickoff.castingMode`: `auto | manual` (only for voiceover/both, else null)
+- `kickoff.jargonGroup`: `<lang>/<group>` like `az/baku-street`, null when `useJargons` is false
+- stage `status`: `pending | running | done | skipped | failed | waiting_user`
+- agent `status`: `active | idle | done | failed`
+- `progress.percent` = sum(weight of done or skipped stages) / sum(weight of all stages) * 100, rounded.
+  `dubbai.mjs` recomputes it on every write. Skipped stages count as done.
+
+### Stages (key, weight, applies to)
+
+| key | weight | applies to | owner agent |
+|---|---|---|---|
+| intake | 5 | all | media-engineer |
+| kickoff | 5 | all | chef |
+| audio_separation | 10 | all | audio-engineer |
+| transcription | 10 | all | transcriber |
+| diarization | 10 | all | transcriber |
+| translation | 15 | all | translator |
+| subtitle_region | 5 | subtitle, both | visual-analyst |
+| casting | 5 | voiceover, both | voice-director |
+| tts | 15 | voiceover, both | voice-director |
+| mix | 5 | voiceover, both | audio-engineer |
+| render | 10 | all | remotion-engineer |
+| review | 5 | all | chef |
+
+When the dubbing type is known, stages that do not apply are set to `skipped` (`dubbai.mjs kickoff` does this).
+
+## 6. Data files
+
+`transcript/segments.json`
+```json
+{ "language": "en", "segments": [
+  { "id": "s0001", "start": 1.20, "end": 3.85, "speaker": "SPK1", "text": "Hey brother!",
+    "emotion": "happy", "words": [ { "w": "Hey", "start": 1.2, "end": 1.4 } ] } ] }
+```
+
+`transcript/speakers.json`
+```json
+{ "speakers": [ { "id": "SPK1", "label": "Young man in red jacket", "gender": "male",
+  "ageRange": "20-30", "totalSeconds": 42.1, "sampleSegments": ["s0001", "s0007"] } ] }
+```
+
+`translation/translation.<lang>.json`
+```json
+{ "sourceLanguage": "en", "targetLanguage": "az", "jargonGroup": "az/baku-street",
+  "segments": [ { "id": "s0001", "start": 1.20, "end": 3.85, "speaker": "SPK1",
+    "source": "Hey brother!", "target": "Salam brat!", "subtitle": "Salam brat!",
+    "tts": "[excited] Salam brat!", "emotion": "happy", "jargonUsed": ["brat"] } ] }
+```
+
+`subtitles/burned_in_region.json`
+```json
+{ "detected": true, "confidence": 0.92,
+  "region": { "x": 0.08, "y": 0.80, "w": 0.84, "h": 0.14 },
+  "framesChecked": 60, "framesWithText": 41 }
+```
+Region values are normalized 0..1 relative to video width/height.
+
+`voices/voice_assignments.json` (the .xlsx is the user-facing mirror, generated by `tools/bin/assignments_to_xlsx.py`)
+```json
+{ "mode": "auto", "assignments": [
+  { "speaker": "SPK1", "label": "Young man in red jacket", "gender": "male", "ageRange": "20-30",
+    "voiceId": "<elevenlabs voice_id>", "voiceName": "Murad", "reason": "young energetic male", "confirmedByUser": false } ] }
+```
+
+`render/props.json` is the input props of the Remotion composition `DubbedVideo`
+(contract defined in `tools/remotion/README.md`).
+
+## 7. Output versions
+
+- Each render goes to `output/<JOB_ID>/vN.mp4` (N = next free number). Never overwrite a version.
+- When the user approves a version: copy it to `output/<JOB_ID>/final.mp4` and set `job.final`.
+- Register every version with `node tools/bin/dubbai.mjs version <JOB_ID> <file> "<notes>"`.
+
+## 8. Agent dialog
+
+Agents talk to each other with SendMessage when they run in the same session and also append to
+`progress/<JOB_ID>/agents/messages.jsonl` so the dialog survives sessions:
+
+```json
+{"ts":"2026-11-30T14:40:00Z","from":"translator","to":"voice-director","text":"Segment s0012 is long, shortened target to fit 2.1s"}
+```
+
+Use `node tools/bin/dubbai.mjs msg <JOB_ID> <from> <to> "<text>"`.
+
+## 9. assets/
+
+```
+assets/settings.json                  { lastTargetLanguage, defaultSubtitleStyle, originalVocalsDuckDb, ... }
+(assets/ content is private and git-ignored; defaults live in templates/assets/ and are copied by tools/bin/init.sh)
+assets/subtitle-styles/<id>.json      Subtitle style definitions (schema in assets/subtitle-styles/README.md)
+assets/fonts/                         Local font files (.ttf/.otf/.woff2) usable by styles
+assets/voice-cast/cast.json           The ONLY voices allowed for ElevenLabs dubbing
+assets/jargons/<lang>/<group>.json    Jargon dictionaries, one group per file, never mixed
+```

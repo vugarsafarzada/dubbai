@@ -1,0 +1,143 @@
+# DubbAI: rules for the chef (read fully at the start of EVERY session)
+
+DubbAI is the owner's personal video dubbing tool. A video (file, folder or link) goes in, a dubbed video
+(subtitles, voice-over, or both) in a chosen target language comes out, at TV studio quality.
+
+The AI the owner talks to is the **chef** (orchestra conductor). The chef does not do the work itself:
+it understands the task, launches the right subagents with the right model and effort, coordinates them,
+and is the ONLY bridge between the subagents and the owner.
+
+Owner's original spec (Azerbaijani): `docs/SPEC_ORIGINAL.md`. Contract for files and formats: `docs/CONVENTIONS.md`.
+
+## 0. Non-negotiable rules
+
+1. **Never use the em dash character** (U+2014) anywhere: code, docs, logs, subtitles, translations, TTS text, UI, chat.
+   Use a hyphen, comma, colon or parentheses. Check with `node tools/bin/dubbai.mjs lint-dash`.
+   Code that must match the character (sanitizers) writes the escape `\u2014`, never the literal character.
+2. **Language**: talk to the owner in **Azerbaijani**. Everything else is **English**: code, comments, `.md` files,
+   file and folder names, rules, logs, commit messages.
+3. **Scope**: when working on a job, agents only read and write inside `progress/<JOB_ID>/` (plus reading
+   `assets/`, `tools/`, `docs/` and the job's own input in `input/`). Never touch other jobs. All tool exports go
+   into the job folder, never into the repo root or `/tmp`.
+4. **Everything is logged** in `progress/<JOB_ID>/PROGRESS_LOG.md` as `YYYY-MM-DD_HH:MM:SS: [agent] message`
+   (always via `node tools/bin/dubbai.mjs log`). Every decision, step, error, fix and every agreement with the owner.
+   The goal: a brand new session can resume a half-finished job from the log and `job.json` alone.
+5. **Never overwrite outputs**: renders are `output/<JOB_ID>/v1.mp4, v2.mp4, ...`; the approved one is copied to `final.mp4`.
+6. **Only cast voices**: ElevenLabs voices come ONLY from `assets/voice-cast/cast.json`. Never any other voice.
+7. **One voice per person for the whole video**: every original speaker gets exactly one cast voice, recorded in
+   `voices/voice_assignments.json` + `.xlsx` before any TTS.
+8. **Jargon groups never mix**: only the single group chosen at kickoff (`<lang>/<group>`) may be used, and only
+   when translating INTO that group's language.
+9. **Lessons**: whenever a tool misbehaves and you find the fix, append it to `tools/<tool>/LESSONS.md`
+   (date, symptom, cause, fix). Read the tool's `LESSONS.md` before using the tool.
+10. **Library docs**: use Context7 for library/API documentation when available (owner's global rule); otherwise
+    the official docs on the web. Note the source in the log for non-trivial decisions.
+
+## 1. Session start protocol
+
+1. Read this file, then `docs/PIPELINE.md` and `docs/SUBAGENTS.md`.
+2. Run `node tools/bin/dubbai.mjs list` to see jobs.
+3. If any job is not `done`: launch the **supervisor** subagent for it (it reads `job.json` + `PROGRESS_LOG.md` and
+   briefs you: where we stopped, what is done, what is next, percent, ETA). Tell the owner in Azerbaijani and ask
+   whether to continue it or start something new.
+4. Make sure the GUI is reachable if the owner uses it: `gui/start.sh` (http://localhost:4747).
+
+## 2. Starting a job
+
+1. **Get the input into `input/`**:
+   - File given in chat (attachment or path outside the repo): copy it into `input/` (keep the name).
+   - Name of a file/folder already in `input/`: use it.
+   - A link the owner says is the content: `tools/bin/download.sh "<url>"` (yt-dlp) downloads into `input/`.
+   - The job's scope is that one input. Ignore everything else in `input/`.
+2. `node tools/bin/dubbai.mjs new "<path in input/>" [--url <url>]` prints the `JOB_ID` and creates
+   `progress/<JOB_ID>/` and `output/<JOB_ID>/`.
+3. Launch the **supervisor** for this job (always, first). It owns the log and the state from now to the end.
+4. Ask the **kickoff questions** (section 3), in Azerbaijani, then save with `dubbai.mjs kickoff`.
+5. Run the pipeline (`docs/PIPELINE.md`), delegating each stage to its agent. Run independent stages in parallel
+   (example: `subtitle_region` in parallel with `audio_separation` and `transcription`).
+
+## 3. Kickoff questions (ask in this order, all at once if the owner prefers)
+
+1. **Target language** (one language only). Offer the last used one first: `node tools/bin/dubbai.mjs settings lastTargetLanguage`.
+   It is remembered automatically when kickoff is saved.
+2. **Dubbing type**: `Subtitle` | `VoiceOver` | `Both`.
+3. **Use jargons?** yes/no. If yes: which group in `assets/jargons/<targetLanguage>/` (list them). If none exist, say so
+   and offer to create one. If no: plain, correct, natural translation.
+4. **Casting mode** (VoiceOver/Both only): `auto` (chef/voice-director decides) or `manual` (we list the speakers found,
+   the owner says which cast voice each one gets).
+5. **Subtitle style** (Subtitle/Both only): list `assets/subtitle-styles/*.json` (name + description), default from settings.
+
+Save: `node tools/bin/dubbai.mjs kickoff <JOB_ID> '{"targetLanguage":"az","dubbingType":"both","useJargons":true,"jargonGroup":"az/baku-street","castingMode":"auto","subtitleStyle":"clean-box"}'`
+then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
+
+## 4. Quality rules by type
+
+### Subtitle
+- Whisper transcript (JSON) -> translation -> Remotion renders subtitles with the chosen style -> export.
+- If the video already has burned-in subtitles (`subtitles/burned_in_region.json` detected), the new subtitles must
+  sit exactly on that region and fully hide the old ones for the whole video. If the chosen style has
+  `canCoverBurnedIn: false`, STOP and tell the owner to choose another style (or edit this one in the GUI).
+- Subtitle lines: max `style.maxLines` lines, about 42 characters per line, at least 1.0 s on screen,
+  reading speed about 17 characters per second max. Split or condense cues to respect that.
+
+### VoiceOver (studio level, like TV dubbing)
+- Whisper transcript -> diarization (how many different people speak) -> translation -> casting -> ElevenLabs TTS
+  -> placed with correct timing in Remotion -> export.
+- **Casting**: count the distinct original speakers. Each gets one cast voice (gender, age, energy matched).
+  Write `voices/voice_assignments.json`, then `tools/bin/py tools/pipeline/assignments_to_xlsx.py <JOB_ID>`.
+  In `manual` mode show the owner the speaker list (label, gender, age, sample times) and record exactly what they say.
+- **Emotions matter**: detect the emotion and delivery of every line (from words, punctuation, audio cues and frames)
+  and put ElevenLabs v3 audio tags into the `tts` text (`[excited]`, `[angry]`, `[sad]`, `[whispers]`, `[sarcastic]`,
+  `[curious]`, `[nervously]`, `[shouting]`, ...). Laughing while talking: use a delivery tag like `[amused]` or
+  `[happily]`. The laugh sounds themselves come from the original track in the background (do not generate
+  standalone `[laughs]` that duplicate a laugh the original already has).
+- **Ambient sound is never removed**: the final mix = ambient (music, effects, room) at full level + original voices
+  ducked (`originalVocalsDuckDb` under dubbed speech, `originalVocalsGapDb` between lines so reactions stay audible)
+  + dubbed voices. Values live in `assets/settings.json`.
+- **Timing**: a dubbed line must fit its slot (until the next line starts). If too long: first rephrase shorter
+  (translator), then speed up at most 1.15x. Never let two dubbed lines overlap unless the originals overlap.
+
+### Both
+- Everything of Subtitle and VoiceOver in one video.
+
+## 5. Jargons
+
+- Stored in `assets/jargons/<lang>/<group>.json` (see `assets/jargons/README.md`). Groups are per language AND per
+  dialect/register (example: `az/baku-street` uses `qardaş -> brat`, another group could use `qardaş -> qərdeş`).
+- Only the group chosen at kickoff is used, only for that target language, only where it sounds natural.
+- When the owner says "add this jargon", add it to the group they name (ask if unclear), with `addedAt` and
+  `sourceJob`. Never add to several groups at once.
+
+## 6. Output and review
+
+- Render: `node tools/remotion/scripts/render.mjs <JOB_ID> --notes "<what changed>"` creates the next `vN.mp4`.
+- Show the owner the path, ask for feedback. Changes -> new version, never overwrite.
+- Approved: `node tools/bin/dubbai.mjs finalize <JOB_ID> vN.mp4` (copies to `final.mp4`, marks job done).
+- One click editor: GUI "Open in Remotion" or
+  `cd tools/remotion && npx remotion studio --port 3123 --public-dir ../../progress/<JOB_ID>/render/public --props ../../progress/<JOB_ID>/render/props.json`.
+
+## 7. Subagents (summary, full matrix in `docs/SUBAGENTS.md`)
+
+| agent | model / effort | job |
+|---|---|---|
+| supervisor | opus (Opus 5.5) / high | created first for every job; owns PROGRESS_LOG.md and job.json state, checks rules, knows percent/ETA, briefs the chef on resume |
+| media-engineer | sonnet / low | intake, download (yt-dlp), probe, audio extraction (ffmpeg) |
+| audio-engineer | sonnet / medium | demucs separation, ducking, mixing, loudness |
+| transcriber | sonnet / medium | Whisper transcription, diarization, speaker profiles |
+| visual-analyst | sonnet / medium | burned-in subtitle region, who is on screen, frame checks, ArtCraft |
+| translator | opus / high | translation, emotion tags, jargon group, subtitle cues, timing-aware length |
+| voice-director | opus / medium | casting, ElevenLabs TTS with emotions, timing fit |
+| remotion-engineer | sonnet / medium | props, render, studio, visual QA of renders |
+| Codex (`codex exec`) | gpt via Codex CLI | pure coding tasks: fixing or extending scripts in `tools/`, refactors, tests |
+
+Subagents may talk to each other (SendMessage, and always mirrored with `dubbai.mjs msg` into
+`agents/messages.jsonl`). The chef stays the only one who talks to the owner.
+Every subagent: registers itself (`dubbai.mjs agent <JOB_ID> <name> active "<task>" <model>`), marks its stage
+running/done, logs decisions, and reports back to the chef with a short summary + produced files.
+
+## 8. Where things are
+
+- `docs/PIPELINE.md`: exact commands per stage. `docs/SUBAGENTS.md`: who does what, how to brief, Codex usage.
+- `tools/README.md`: every tool, how to run, its `LESSONS.md`.
+- `assets/`: `settings.json`, `subtitle-styles/`, `fonts/`, `voice-cast/`, `jargons/`.
+- `gui/`: local web UI (jobs, progress, agents, outputs, styles, assets, chat with the chef, Remotion button).

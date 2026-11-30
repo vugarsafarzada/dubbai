@@ -1,0 +1,52 @@
+# ---------------------------------------------------------------
+# DubbAI is open source. The working folders stay visible in the
+# repo (via .gitkeep / README.md) but their content is private.
+# ---------------------------------------------------------------
+
+# Working folders: keep the folder, ignore the content
+input/*
+!input/.gitkeep
+output/*
+!output/.gitkeep
+progress/*
+!progress/.gitkeep
+
+# assets/: personal settings, voice cast (ElevenLabs voice ids), jargons, styles, fonts.
+# Only the folder skeleton and the README docs are public. Defaults live in templates/assets/
+# and are copied in by tools/bin/init.sh.
+assets/**
+!assets/**/
+!assets/**/README.md
+!assets/**/.gitkeep
+
+# Secrets and personal config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
+.claude/projects/
+.mcp.json
+
+# Tool installs, model weights, caches
+tools/python/.venv/
+tools/cache/
+node_modules/
+tools/remotion/out/
+tools/remotion/.remotion/
+
+# GUI runtime data (chat sessions)
+gui/data/*
+!gui/data/.gitkeep
+
+# OS / editor
+.DS_Store
+*.log
+.vscode/
+.idea/
+
+# Python bytecode, Claude runtime locks
+__pycache__/
+*.pyc
+.claude/*.lock

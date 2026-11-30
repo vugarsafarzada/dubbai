@@ -1,0 +1,16 @@
+[project]
+name = "dubbai-tools"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "mlx-whisper",
+  "demucs",
+  "soundfile",
+  "openpyxl",
+  "ocrmac",
+  "pyannote.audio",
+  "numpy",
+  "torch>=2.8,<2.9",
+  "torchaudio>=2.8,<2.9",
+  "opencv-python-headless",
+]

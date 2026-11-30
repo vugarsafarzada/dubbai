@@ -1,0 +1,8 @@
+{
+  "language": "az",
+  "group": "baku-street",
+  "description": "Baku street slang between friends (seed group, grow it from real videos)",
+  "entries": [
+    { "source": "qardaş", "jargon": "brat", "note": "friendly address between male friends", "addedAt": "2026-11-30T00:00:00.000Z", "sourceJob": null }
+  ]
+}

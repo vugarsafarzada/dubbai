@@ -1,0 +1,28 @@
+{
+  "name": "dubbai-remotion",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DubbAI render engine: DubbedVideo composition (subtitles, burned-in cover, dub audio mix)",
+  "scripts": {
+    "studio": "remotion studio src/index.ts --port 3123",
+    "build-props": "node scripts/build-props.mjs",
+    "render": "node scripts/render.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.547",
+    "@remotion/fonts": "4.0.547",
+    "@remotion/google-fonts": "4.0.547",
+    "@remotion/media": "4.0.547",
+    "@remotion/zod-types": "4.0.547",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.547",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "7.0.2"
+  }
+}
