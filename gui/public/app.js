@@ -223,13 +223,15 @@ async function renderJob(id) {
   });
   chat.el.addEventListener('chat-done', () => poll());
 
+  let selectedOutput = null;
+  const playerVideo = h('video', { controls: true, preload: 'metadata', playsinline: true });
+  const playerCard = h('div', { class: 'card player-card empty-player' }, h('h2', {}, 'Output'), outputsEl);
   main.append(head, h('div', { class: 'job-layout' },
     h('div', { class: 'job-col' },
-      banner, hero, kickoffCard,
+      playerCard, banner, hero, kickoffCard,
       h('div', { class: 'grid-2' },
         h('div', { class: 'card' }, h('h2', {}, 'Stages'), stagesEl),
         h('div', { class: 'card' }, h('h2', {}, 'Agents'), agentsEl)),
-      h('div', { class: 'card' }, h('h2', {}, 'Outputs'), outputsEl),
       h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h2', {}, 'PROGRESS_LOG.md'), h('span', { class: 'muted small' }, 'live, newest at the bottom')), logEl),
       h('div', { class: 'grid-2' },
         h('div', { class: 'card' }, h('h2', {}, 'Agent dialog'), dialogEl),
@@ -396,23 +398,37 @@ async function renderJob(id) {
     remotionBtn.disabled = false;
   }
 
+  // ---------- output player: one sticky player on top, versions as tabs ----------
   function renderOutputs() {
-    // keep players that are already on screen (so playback is not interrupted)
-    const existing = new Map([...outputsEl.querySelectorAll('[data-file]')].map((e) => [e.dataset.file + e.dataset.mtime, e]));
-    if (!state.outputs.length) { outputsEl.replaceChildren(h('div', { class: 'empty' }, `No renders yet. Versions appear here as output/${id}/vN.mp4.`)); return; }
-    outputsEl.replaceChildren(...state.outputs.map((o) => {
-      const keyEl = existing.get(o.file + o.mtime);
-      const video = keyEl?.querySelector('video') || h('video', { controls: true, preload: 'metadata', src: `${o.url}?t=${encodeURIComponent(o.mtime)}` });
-      const approved = state.job.final === o.file;
-      return h('div', { class: `out${o.isFinal ? ' final' : ''}`, 'data-file': o.file, 'data-mtime': o.mtime },
-        h('div', { class: 'row between' },
-          h('div', { class: 'row' }, h('b', {}, o.file), o.isFinal ? h('span', { class: 'badge' }, 'final') : null, approved ? h('span', { class: 'badge light' }, 'approved') : null,
-            h('span', { class: 'muted small' }, `${fmtBytes(o.size)}  ·  ${fmtTime(o.mtime)}`), o.notes ? h('span', { class: 'small' }, o.notes) : null),
-          h('div', { class: 'row' },
-            h('a', { class: 'btn btn-sm', href: `${o.url}?download=1`, 'data-icon': 'download' }, 'Download'),
-            o.isFinal ? null : h('button', { class: `btn btn-sm${approved ? '' : ' btn-accent'}`, onclick: () => finalize(o.file), 'data-icon': 'check-circle' }, approved ? 'Approve again' : 'Approve as final'))),
-        video);
-    }));
+    if (!state.outputs.length) {
+      playerCard.classList.add('empty-player');
+      selectedOutput = null;
+      outputsEl.replaceChildren(h('div', { class: 'empty' }, `No renders yet. Versions appear here as output/${id}/vN.mp4.`));
+      return;
+    }
+    playerCard.classList.remove('empty-player');
+    const files = state.outputs.map((o) => o.file);
+    if (!selectedOutput || !files.includes(selectedOutput)) {
+      selectedOutput = files.includes('final.mp4') ? 'final.mp4' : state.outputs[state.outputs.length - 1].file;
+    }
+    const o = state.outputs.find((x) => x.file === selectedOutput);
+    const src = `${o.url}?t=${encodeURIComponent(o.mtime)}`;
+    // keep the same <video> element so polling never interrupts playback; only swap src when the version changes
+    if (playerVideo.dataset.src !== src) { playerVideo.dataset.src = src; playerVideo.src = src; }
+    const approved = state.job.final === o.file;
+    const tabs = h('div', { class: 'ver-tabs' }, state.outputs.map((x) =>
+      h('button', { class: `ver-tab${x.file === selectedOutput ? ' on' : ''}${x.isFinal ? ' final' : ''}`, onclick: () => { selectedOutput = x.file; renderOutputs(); } },
+        x.file.replace(/\.mp4$/, ''), state.job.final === x.file ? h('span', { class: 'ver-dot', title: 'approved' }) : null)));
+    const meta = h('div', { class: 'row player-meta' },
+      h('b', {}, o.file), o.isFinal ? h('span', { class: 'badge' }, 'final') : null, approved ? h('span', { class: 'badge light' }, 'approved') : null,
+      h('span', { class: 'muted small' }, `${fmtBytes(o.size)}  ·  ${fmtTime(o.mtime)}`), o.notes ? h('span', { class: 'small' }, o.notes) : null);
+    const actions = h('div', { class: 'row' },
+      h('a', { class: 'btn btn-sm', href: `${o.url}?download=1`, 'data-icon': 'download' }, 'Download'),
+      o.isFinal ? null : h('button', { class: `btn btn-sm${approved ? '' : ' btn-accent'}`, onclick: () => finalize(o.file), 'data-icon': 'check-circle' }, approved ? 'Approve again' : 'Approve as final'));
+    outputsEl.replaceChildren(
+      h('div', { class: 'row between player-head' }, tabs, actions),
+      playerVideo,
+      meta);
   }
 
   async function finalize(file) {
