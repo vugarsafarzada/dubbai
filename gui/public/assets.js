@@ -10,8 +10,8 @@ export async function renderAssetsPage(main) {
   let tab = (/tab=(\w+)/.exec(location.hash) || [])[1] || 'cast';
   const draw = () => {
     tabsEl.replaceChildren(
-      h('button', { class: tab === 'cast' ? 'on' : '', onclick: () => { tab = 'cast'; draw(); } }, 'Voice cast'),
-      h('button', { class: tab === 'jargons' ? 'on' : '', onclick: () => { tab = 'jargons'; draw(); } }, 'Jargons'));
+      h('button', { class: tab === 'cast' ? 'on' : '', onclick: () => { tab = 'cast'; draw(); }, 'data-icon': 'mic' }, 'Voice cast'),
+      h('button', { class: tab === 'jargons' ? 'on' : '', onclick: () => { tab = 'jargons'; draw(); }, 'data-icon': 'book' }, 'Jargons'));
     body.replaceChildren();
     (tab === 'cast' ? renderCast(body) : renderJargons(body)).catch((e) => body.replaceChildren(h('div', { class: 'notice' }, e.message)));
   };
@@ -38,7 +38,7 @@ async function renderCast(body) {
       h('div', { class: 'notice plain' }, `${d.path} does not exist yet. The voice director creates it with the ElevenLabs voices you like. You can also start an empty one here.`),
       h('div', {}, h('button', { class: 'btn btn-accent', onclick: async () => {
         try { await api('PUT', '/api/cast', { voices: [] }); toast('Created empty cast'); body.replaceChildren(); renderCast(body); } catch (e) { toast(e.message, true); }
-      } }, 'Create empty cast.json'))));
+      }, 'data-icon': 'file-plus' }, 'Create empty cast.json'))));
     return;
   }
   let cast = d.cast;
@@ -52,8 +52,8 @@ async function renderCast(body) {
     wrap.replaceChildren();
     const found = findList(cast);
     const modeSeg = h('div', { class: 'seg' },
-      h('button', { class: mode === 'table' ? 'on' : '', onclick: () => { mode = 'table'; drawCast(); } }, 'Table'),
-      h('button', { class: mode === 'raw' ? 'on' : '', onclick: () => { mode = 'raw'; drawCast(); } }, 'Raw JSON'));
+      h('button', { class: mode === 'table' ? 'on' : '', onclick: () => { mode = 'table'; drawCast(); }, 'data-icon': 'table' }, 'Table'),
+      h('button', { class: mode === 'raw' ? 'on' : '', onclick: () => { mode = 'raw'; drawCast(); }, 'data-icon': 'code' }, 'Raw JSON'));
     const head = h('div', { class: 'card-head' }, h('div', {}, h('h2', {}, 'Voice cast'), h('div', { class: 'muted small mono' }, d.path)), modeSeg);
     if (mode === 'raw' || !found) {
       const ta = h('textarea', { rows: 24, class: 'mono', style: { width: '100%' } }, JSON.stringify(cast, null, 2));
@@ -85,18 +85,18 @@ async function renderCast(body) {
       h('tbody', {}, list.map((row, i) => h('tr', {},
         cols.map((c) => h('td', {}, cell(row, c))),
         complex.length ? h('td', { class: 'muted small mono' }, complex.filter((k) => row[k] !== undefined).map((k) => `${k}: ${JSON.stringify(row[k]).slice(0, 60)}`).join(' | ')) : null,
-        h('td', {}, h('button', { class: 'btn btn-sm btn-danger', onclick: () => { if (confirm('Remove this voice from the cast?')) { list.splice(i, 1); drawCast(); } } }, 'Remove'))))));
+        h('td', {}, h('button', { class: 'btn btn-sm btn-danger', onclick: () => { if (confirm('Remove this voice from the cast?')) { list.splice(i, 1); drawCast(); } }, 'data-icon': 'trash' }, 'Remove'))))));
     const addCol = h('input', { type: 'text', placeholder: 'new column', style: { width: '140px' } });
     wrap.append(h('div', { class: 'card stack' }, head,
       h('div', { class: 'muted small' }, `${list.length} voice${list.length === 1 ? '' : 's'} in "${found.key ?? '(root list)'}". Only these voices may be used for dubbing.`),
       h('div', { class: 'table-wrap' }, table),
       h('div', { class: 'row' },
-        h('button', { class: 'btn', onclick: () => { list.push(Object.fromEntries(cols.map((c) => [c, '']))); drawCast(); } }, '+ Add voice'),
-        addCol, h('button', { class: 'btn btn-sm', onclick: () => { const c = addCol.value.trim(); if (!c) return; list.forEach((r) => { if (!(c in r)) r[c] = ''; }); if (!list.length) cols.push(c); drawCast(); } }, 'Add column'),
+        h('button', { class: 'btn', onclick: () => { list.push(Object.fromEntries(cols.map((c) => [c, '']))); drawCast(); }, 'data-icon': 'plus' }, 'Add voice'),
+        addCol, h('button', { class: 'btn btn-sm', onclick: () => { const c = addCol.value.trim(); if (!c) return; list.forEach((r) => { if (!(c in r)) r[c] = ''; }); if (!list.length) cols.push(c); drawCast(); }, 'data-icon': 'columns' }, 'Add column'),
         h('span', { class: 'grow' }),
         h('button', { class: 'btn btn-accent', onclick: async () => {
           try { await api('PUT', '/api/cast', cast); toast('Cast saved'); } catch (e) { toast(e.message, true); }
-        } }, 'Save cast'))));
+        }, 'data-icon': 'save' }, 'Save cast'))));
   };
   body.append(wrap);
   drawCast();
@@ -143,14 +143,14 @@ async function renderJargons(body) {
             all = await api('GET', '/api/jargons'); groupName = name; draft = JSON.parse(JSON.stringify(all[lang].find((g) => g.group === name))); dirty = false;
             toast(`Created assets/jargons/${lang}/${name}.json`); drawAll();
           } catch (e) { toast(e.message, true); }
-        } }, '+ Create group')));
+        }, 'data-icon': 'folder-plus' }, 'Create group')));
   }
   function drawEditor() {
     if (!draft) { editorEl.replaceChildren(h('div', { class: 'card' }, h('div', { class: 'empty' }, 'Select a group to view and edit its entries.'))); return; }
     const mark = () => { dirty = true; saveBtn.textContent = 'Save changes'; saveBtn.classList.add('btn-accent'); };
     const desc = h('input', { type: 'text', value: draft.description || '', class: 'grow' });
     desc.oninput = () => { draft.description = desc.value; mark(); };
-    const saveBtn = h('button', { class: `btn${dirty ? ' btn-accent' : ''}` }, dirty ? 'Save changes' : 'Saved');
+    const saveBtn = h('button', { class: `btn${dirty ? ' btn-accent' : ''}`, 'data-icon': 'save' }, dirty ? 'Save changes' : 'Saved');
     saveBtn.onclick = async () => {
       try {
         await api('PUT', `/api/jargons/${lang}/${draft.group}`, { description: draft.description, entries: draft.entries });
@@ -177,8 +177,8 @@ async function renderJargons(body) {
           draft.entries.map((e, i) => h('tr', {},
             h('td', {}, inp(e, 'source')), h('td', {}, inp(e, 'jargon')), h('td', {}, inp(e, 'note')),
             h('td', { class: 'muted small' }, fmtTime(e.addedAt)), h('td', { class: 'muted small mono' }, e.sourceJob || '-'),
-            h('td', {}, h('button', { class: 'btn btn-sm btn-danger', onclick: () => { draft.entries.splice(i, 1); mark(); drawEditor(); } }, 'Remove')))),
-          h('tr', {}, h('td', {}, src), h('td', {}, jar), h('td', {}, note), h('td', {}), h('td', {}), h('td', {}, h('button', { class: 'btn btn-sm', onclick: add }, '+ Add')))))),
+            h('td', {}, h('button', { class: 'btn btn-sm btn-danger', onclick: () => { draft.entries.splice(i, 1); mark(); drawEditor(); }, 'data-icon': 'trash' }, 'Remove')))),
+          h('tr', {}, h('td', {}, src), h('td', {}, jar), h('td', {}, note), h('td', {}), h('td', {}), h('td', {}, h('button', { class: 'btn btn-sm', onclick: add, 'data-icon': 'plus' }, 'Add')))))),
       draft.entries.length ? null : h('div', { class: 'empty' }, 'No entries yet. Add the first one in the last row.')));
   }
   function drawAll() {

@@ -59,11 +59,11 @@ async function renderHome() {
   const row = (j) => h('div', { class: 'input-item' },
     h('div', { class: 'nm' }, h('div', { style: { fontWeight: 600 } }, j.inputName), h('div', { class: 'muted small' }, `${j.id}  ·  updated ${ago(j.updatedAt)}`)),
     chip(j.status), h('span', { class: 'mono small' }, `${j.percent}%`),
-    h('a', { class: `btn btn-sm${j.status !== 'done' ? ' btn-accent' : ''}`, href: `#/job/${encodeURIComponent(j.id)}` }, j.status !== 'done' ? 'Continue' : 'Open'));
+    h('a', { class: `btn btn-sm${j.status !== 'done' ? ' btn-accent' : ''}`, href: `#/job/${encodeURIComponent(j.id)}`, 'data-icon': j.status !== 'done' ? 'play' : 'arrow-right' }, j.status !== 'done' ? 'Continue' : 'Open'));
   main.append(
     h('div', { class: 'page-head' },
       h('div', {}, h('h1', {}, 'Overview'), h('div', { class: 'sub' }, 'Your dubbing jobs. Unfinished jobs are marked in orange, open one to continue it.')),
-      h('a', { class: 'btn btn-accent', href: '#/new' }, '+ New job')),
+      h('a', { class: 'btn btn-accent', href: '#/new', 'data-icon': 'plus' }, 'New job')),
     h('div', { class: 'stack' },
       h('div', { class: 'card' }, h('h2', {}, `Unfinished (${unfinished.length})`),
         h('div', { class: 'input-list', style: { maxHeight: 'none' } }, unfinished.length ? unfinished.map(row) : h('div', { class: 'empty' }, 'Nothing in progress.'))),
@@ -85,7 +85,7 @@ async function renderNew() {
   const upStatus = h('div', { class: 'muted small' });
   const upProgress = h('div', { class: 'hidden stack' }, h('div', { class: 'bar' }, upBar), upStatus);
   const drop = h('div', { class: 'drop', onclick: () => fileInput.click() },
-    h('div', { style: { fontWeight: 600, color: 'var(--text)' } }, 'Drop a video here'), h('div', { class: 'small' }, 'or click to choose a file. It is saved into input/.'));
+    h('span', { class: 'icon-lg', 'data-icon': 'upload' }), h('div', { style: { fontWeight: 600, color: 'var(--text)' } }, 'Drop a video here'), h('div', { class: 'small' }, 'or click to choose a file. It is saved into input/.'));
   const doUpload = (file) => {
     if (!file) return;
     upProgress.classList.remove('hidden'); upStatus.textContent = `Uploading ${file.name}...`;
@@ -112,7 +112,7 @@ async function renderNew() {
   // (b) URL
   const urlInput = h('input', { type: 'url', placeholder: 'https://www.youtube.com/watch?v=...', class: 'grow' });
   const dlLog = h('div', { class: 'dl-log hidden' });
-  const dlBtn = h('button', { class: 'btn btn-accent' }, 'Download');
+  const dlBtn = h('button', { class: 'btn btn-accent', 'data-icon': 'download' }, 'Download');
   dlBtn.onclick = async () => {
     const url = urlInput.value.trim();
     if (!url) return toast('Paste a URL first', true);
@@ -134,7 +134,7 @@ async function renderNew() {
   const listEl = h('div', { class: 'input-list' }, inputs.length ? inputs.map((f) => h('div', { class: 'input-item' },
     h('div', { class: 'nm', title: f.path }, h('div', {}, f.name), h('div', { class: 'muted small' }, `${f.isDir ? 'folder' : fmtBytes(f.size)}  ·  ${fmtTime(f.mtime)}`)),
     !f.isVideo && !f.isDir ? h('span', { class: 'tag' }, 'not a video?') : null,
-    h('button', { class: 'btn btn-sm', onclick: async (e) => { e.target.disabled = true; try { await createJob(f.path); } catch (err) { toast(err.message, true); e.target.disabled = false; } } }, 'Create job')))
+    h('button', { class: 'btn btn-sm', onclick: async (e) => { e.target.disabled = true; try { await createJob(f.path); } catch (err) { toast(err.message, true); e.target.disabled = false; } }, 'data-icon': 'file-plus' }, 'Create job')))
     : h('div', { class: 'empty' }, 'input/ is empty.'));
 
   main.append(
@@ -151,8 +151,8 @@ async function renderNew() {
 // ---------- delete job (confirm modal) ----------
 function confirmDeleteJob(job) {
   const outputs = h('input', { type: 'checkbox' });
-  const cancelBtn = h('button', { class: 'btn' }, 'Cancel');
-  const deleteBtn = h('button', { class: 'btn btn-accent' }, 'Delete');
+  const cancelBtn = h('button', { class: 'btn', 'data-icon': 'x' }, 'Cancel');
+  const deleteBtn = h('button', { class: 'btn btn-accent', 'data-icon': 'trash' }, 'Delete');
   const overlay = h('div', { class: 'modal-overlay' },
     h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' },
       h('h2', {}, 'Delete this job?'),
@@ -189,13 +189,13 @@ async function renderJob(id) {
 
   // header
   const statusSlot = h('span');
-  const remotionBtn = h('button', { class: 'btn', onclick: () => openRemotion() }, 'Open in Remotion');
+  const remotionBtn = h('button', { class: 'btn', onclick: () => openRemotion(), 'data-icon': 'film' }, 'Open in Remotion');
   const head = h('div', { class: 'page-head' },
     h('div', { style: { minWidth: 0 } },
       h('div', { class: 'row' }, h('h1', {}, state.job.inputName || id), statusSlot),
-      h('div', { class: 'sub' }, h('span', { class: 'mono' }, id), '  ·  ', state.job.inputPath, state.job.source?.url ? h('span', {}, '  ·  ', h('a', { href: state.job.source.url, target: '_blank', rel: 'noopener' }, 'source URL')) : null)),
+      h('div', { class: 'sub' }, h('span', { class: 'mono' }, id), '  ·  ', state.job.inputPath, state.job.source?.url ? h('span', {}, '  ·  ', h('a', { href: state.job.source.url, target: '_blank', rel: 'noopener', class: 'inline-icon', 'data-icon': 'external' }, 'source URL')) : null)),
     h('div', { class: 'row' }, remotionBtn,
-      h('button', { class: 'btn btn-danger', onclick: () => confirmDeleteJob(state.job) }, 'Delete job')));
+      h('button', { class: 'btn btn-danger', onclick: () => confirmDeleteJob(state.job), 'data-icon': 'trash' }, 'Delete job')));
 
   // progress hero
   const pct = h('div', { class: 'pct' }); const bigBar = h('i');
@@ -217,8 +217,8 @@ async function renderJob(id) {
   const chat = createChat({
     jobId: id, title: 'Chef',
     quick: [
-      { label: 'Continue this job', text: 'Continue this job from where it stopped. Check job.json and PROGRESS_LOG.md first.' },
-      { label: 'Status?', text: 'Give me a short status of this job: what is done, what is running, what is next.' },
+      { label: 'Continue this job', icon: 'play', text: 'Continue this job from where it stopped. Check job.json and PROGRESS_LOG.md first.' },
+      { label: 'Status?', icon: 'help', text: 'Give me a short status of this job: what is done, what is running, what is next.' },
     ],
   });
   chat.el.addEventListener('chat-done', () => poll());
@@ -246,7 +246,7 @@ async function renderJob(id) {
     if (done && !kickoffEditing) {
       const style = styles.styles.find((s) => s.id === k.subtitleStyle);
       kickoffCard.append(
-        h('div', { class: 'card-head' }, h('h2', {}, 'Kickoff'), h('button', { class: 'btn btn-sm', onclick: () => { kickoffEditing = true; renderKickoff(); } }, 'Edit')),
+        h('div', { class: 'card-head' }, h('h2', {}, 'Kickoff'), h('button', { class: 'btn btn-sm', onclick: () => { kickoffEditing = true; renderKickoff(); }, 'data-icon': 'pencil' }, 'Edit')),
         h('div', { class: 'hero-info' },
           h('div', {}, h('b', {}, 'Target language'), `${langName(k.targetLanguage)} (${k.targetLanguage})`),
           h('div', {}, h('b', {}, 'Dubbing type'), { subtitle: 'Subtitle', voiceover: 'VoiceOver', both: 'Both' }[k.dubbingType] || '-'),
@@ -300,7 +300,7 @@ async function renderJob(id) {
     const jargonSeg = seg([['no', 'No'], ['yes', 'Yes']], f.useJargons ? 'yes' : 'no', (v) => { f.useJargons = v === 'yes'; drawDeps(); });
     langSel.onchange = () => { f.targetLanguage = langSel.value; f.jargonGroup = ''; drawDeps(); };
     const typeSeg = seg([['subtitle', 'Subtitle'], ['voiceover', 'VoiceOver'], ['both', 'Both']], f.dubbingType, (v) => { f.dubbingType = v; drawDeps(); });
-    const saveBtn = h('button', { class: 'btn btn-accent' }, 'Save kickoff');
+    const saveBtn = h('button', { class: 'btn btn-accent', 'data-icon': 'save' }, 'Save kickoff');
     saveBtn.onclick = async () => {
       if (!f.targetLanguage) return toast('Choose a target language', true);
       if (!f.dubbingType) return toast('Choose a dubbing type', true);
@@ -315,7 +315,7 @@ async function renderJob(id) {
     drawDeps();
     kickoffCard.append(
       h('div', { class: 'card-head' }, h('h2', {}, done ? 'Edit kickoff' : 'Kickoff questions'),
-        done ? h('button', { class: 'btn btn-sm', onclick: () => { kickoffEditing = false; renderKickoff(); } }, 'Cancel') : null),
+        done ? h('button', { class: 'btn btn-sm', onclick: () => { kickoffEditing = false; renderKickoff(); }, 'data-icon': 'x' }, 'Cancel') : null),
       h('div', { class: 'form-grid' },
         h('label', { class: 'field' }, h('span', {}, 'Target language'), langSel),
         h('div', { class: 'field' }, h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Dubbing type'), typeSeg),
@@ -346,7 +346,7 @@ async function renderJob(id) {
       else if (job.status === 'waiting_user') banner.append(h('div', { class: 'notice' }, 'The chef is waiting for your answer. Check the chat.'));
       else if (job.status === 'kickoff' || job.status === 'paused' || job.status === 'failed') {
         banner.append(h('div', { class: 'notice row between' }, h('span', {}, job.status === 'failed' ? 'This job failed. Ask the chef to look at the log and continue.' : 'Kickoff is done. Start or continue the pipeline with the chef.'),
-          h('button', { class: 'btn btn-sm btn-accent', onclick: () => chat.send('Kickoff is done in the GUI. Start (or continue) the pipeline for this job.') }, 'Start with chef')));
+          h('button', { class: 'btn btn-sm btn-accent', onclick: () => chat.send('Kickoff is done in the GUI. Start (or continue) the pipeline for this job.'), 'data-icon': 'play' }, 'Start with chef')));
       }
     }
     if (changed('kickoff', [job.kickoff, job.stages.find((s) => s.key === 'kickoff')?.status]) || force) { if (!kickoffEditing) renderKickoff(); }
@@ -382,7 +382,7 @@ async function renderJob(id) {
       const va = state.voiceAssignments;
       voicesEl.replaceChildren(va?.assignments?.length
         ? h('div', { class: 'stack' },
-          h('div', { class: 'row between' }, h('span', { class: 'muted small' }, `mode: ${va.mode || '-'}`), state.voiceXlsx ? h('a', { class: 'btn btn-sm', href: `${state.voiceXlsx}?download=1` }, 'Download .xlsx') : null),
+          h('div', { class: 'row between' }, h('span', { class: 'muted small' }, `mode: ${va.mode || '-'}`), state.voiceXlsx ? h('a', { class: 'btn btn-sm', href: `${state.voiceXlsx}?download=1`, 'data-icon': 'sheet' }, 'Download .xlsx') : null),
           h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, ['Speaker', 'Voice', 'Gender / age', 'Reason', 'Confirmed'].map((t) => h('th', {}, t)))),
             h('tbody', {}, va.assignments.map((a) => h('tr', {},
               h('td', {}, h('b', {}, a.speaker), h('div', { class: 'muted small' }, a.label || '')),
@@ -409,8 +409,8 @@ async function renderJob(id) {
           h('div', { class: 'row' }, h('b', {}, o.file), o.isFinal ? h('span', { class: 'badge' }, 'final') : null, approved ? h('span', { class: 'badge light' }, 'approved') : null,
             h('span', { class: 'muted small' }, `${fmtBytes(o.size)}  ·  ${fmtTime(o.mtime)}`), o.notes ? h('span', { class: 'small' }, o.notes) : null),
           h('div', { class: 'row' },
-            h('a', { class: 'btn btn-sm', href: `${o.url}?download=1` }, 'Download'),
-            o.isFinal ? null : h('button', { class: `btn btn-sm${approved ? '' : ' btn-accent'}`, onclick: () => finalize(o.file) }, approved ? 'Approve again' : 'Approve as final'))),
+            h('a', { class: 'btn btn-sm', href: `${o.url}?download=1`, 'data-icon': 'download' }, 'Download'),
+            o.isFinal ? null : h('button', { class: `btn btn-sm${approved ? '' : ' btn-accent'}`, onclick: () => finalize(o.file), 'data-icon': 'check-circle' }, approved ? 'Approve again' : 'Approve as final'))),
         video);
     }));
   }

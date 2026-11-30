@@ -4,11 +4,11 @@ import { h, api, streamPost, toast, md, fmtTime } from './lib.js';
 export function createChat({ jobId = null, title = 'Chef', quick = [] } = {}) {
   const body = h('div', { class: 'chat-body' });
   const input = h('textarea', { placeholder: jobId ? 'Message the chef about this job...' : 'Message the chef...', rows: 2 });
-  const sendBtn = h('button', { class: 'btn btn-accent', onclick: () => send() }, 'Send');
-  const stopBtn = h('button', { class: 'btn hidden', onclick: () => stop() }, 'Stop');
+  const sendBtn = h('button', { class: 'btn btn-accent', onclick: () => send(), 'data-icon': 'send' }, 'Send');
+  const stopBtn = h('button', { class: 'btn hidden', onclick: () => stop(), 'data-icon': 'stop' }, 'Stop');
   const sessionInfo = h('span', { class: 'muted small' });
-  const resetBtn = h('button', { class: 'btn btn-sm', title: 'Start a fresh Claude session (history stays)', onclick: () => reset() }, 'New session');
-  const quickRow = h('div', { class: 'quick' }, quick.map((q) => h('button', { class: 'btn btn-sm', onclick: () => send(q.text) }, q.label)));
+  const resetBtn = h('button', { class: 'btn btn-sm', title: 'Start a fresh Claude session (history stays)', onclick: () => reset(), 'data-icon': 'refresh' }, 'New session');
+  const quickRow = h('div', { class: 'quick' }, quick.map((q) => h('button', { class: 'btn btn-sm', onclick: () => send(q.text), 'data-icon': q.icon }, q.label)));
   const el = h('div', { class: 'chat' },
     h('div', { class: 'chat-head' }, h('div', {}, h('div', { class: 'title' }, title), sessionInfo), resetBtn),
     body, quickRow,

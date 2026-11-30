@@ -134,7 +134,7 @@ export async function renderStylesPage(main) {
   main.append(
     h('div', { class: 'page-head' },
       h('div', {}, h('h1', {}, 'Subtitle styles'), h('div', { class: 'sub' }, 'Saved to assets/subtitle-styles/<id>.json. Sizes are relative to the video, px values are at 1080p.')),
-      h('button', { class: 'btn btn-accent', onclick: () => startNew(TEMPLATE) }, '+ New style')),
+      h('button', { class: 'btn btn-accent', onclick: () => startNew(TEMPLATE), 'data-icon': 'plus' }, 'New style')),
     h('div', { class: 'styles-layout' }, listEl, editor));
 
   function drawList() {
@@ -216,7 +216,7 @@ export async function renderStylesPage(main) {
   };
 
   function fontPicker() {
-    const btn = h('button', { type: 'button', class: 'btn font-btn' });
+    const btn = h('button', { type: 'button', class: 'btn font-btn', 'data-icon': 'type' });
     const menu = h('div', { class: 'font-menu hidden' });
     const familyInput = h('input', { type: 'text', value: cur.fontFamily });
     const drawBtn = () => btn.replaceChildren(h('span', { style: { fontFamily: `"${cur.fontFamily}", sans-serif` } }, cur.fontFamily),
@@ -254,10 +254,10 @@ export async function renderStylesPage(main) {
     const burnedCb = h('input', { type: 'checkbox', checked: showBurned });
     burnedCb.addEventListener('change', () => { showBurned = burnedCb.checked; redraw(); });
 
-    const saveBtn = h('button', { class: 'btn btn-accent', onclick: save }, 'Save');
-    const dupBtn = h('button', { class: 'btn', onclick: () => startNew(cur), disabled: isNew }, 'Duplicate');
-    const delBtn = h('button', { class: 'btn btn-danger', onclick: remove, disabled: isNew || cur.id === defaultStyle, title: cur.id === defaultStyle ? 'The default style cannot be deleted' : '' }, 'Delete');
-    const cancelBtn = isNew ? h('button', { class: 'btn', onclick: () => { dirty = false; isNew = false; cur = styles[0] ? normalize(styles[0]) : null; drawList(); drawEditor(); } }, 'Cancel') : null;
+    const saveBtn = h('button', { class: 'btn btn-accent', onclick: save, 'data-icon': 'save' }, 'Save');
+    const dupBtn = h('button', { class: 'btn', onclick: () => startNew(cur), disabled: isNew, 'data-icon': 'copy' }, 'Duplicate');
+    const delBtn = h('button', { class: 'btn btn-danger', onclick: remove, disabled: isNew || cur.id === defaultStyle, title: cur.id === defaultStyle ? 'The default style cannot be deleted' : '', 'data-icon': 'trash' }, 'Delete');
+    const cancelBtn = isNew ? h('button', { class: 'btn', onclick: () => { dirty = false; isNew = false; cur = styles[0] ? normalize(styles[0]) : null; drawList(); drawEditor(); }, 'data-icon': 'x' }, 'Cancel') : null;
 
     editor.replaceChildren(
       h('div', { class: 'preview-wrap stack' },
