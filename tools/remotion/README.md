@@ -62,6 +62,7 @@ shows a placeholder with a sample Azerbaijani cue. Port 3123 = `assets/settings.
 | `assets/fonts/<fontFile>` | local font styles | |
 | `progress/<id>/subtitles/burned_in_track.json` | subtitle, both | optional. Per old caption `{start,end,box}`; becomes `blurTrack` (times +-0.12 s, box +1% each side). Missing: the static region is blurred for the whole video |
 | `progress/<id>/subtitles/burned_in_region.json` | subtitle, both | required. Write `{"detected": false}` when there are no burned-in subtitles |
+| `progress/<id>/onscreen/onscreen_text.<lang>.json` | any mode, only when `kickoff.translateOnScreenText === true` | optional. `items[]` with `start,end,box,lines,color,target,translate`; only `translate:true` + non-empty `target` become `onscreenText` (times +-0.1 s). Missing file: warning, nothing rendered |
 | `progress/<id>/audio/vocals.wav`, `ambient.wav` | voiceover, both | demucs stems |
 | `progress/<id>/voices/voice_assignments.json` | voiceover, both | optional per speaker `volumeDb` (default 0) |
 | `progress/<id>/voices/tts/<segment_id>.mp3\|.wav\|.m4a` | voiceover, both | one clip per translation segment; real duration via ffprobe |
@@ -91,7 +92,8 @@ Schema: `src/schema.ts` (zod). All media paths are relative to the public dir an
   "style": { /* full assets/subtitle-styles/<id>.json */ },
   "blurRegion": { "x": 0.38, "y": 0.87, "w": 0.24, "h": 0.07 } | null,  // normalized, from burned_in_region.json; also the placement band of the new text (old name coverRegion still read)
   "blurTrack": [ { "start": 1.13, "end": 3.62, "x": 0.3, "y": 0.69, "w": 0.4, "h": 0.07 } ] | null,  // from burned_in_track.json; null = blur blurRegion all the time
-  "blurPx": 28,                            // settings.burnedInBlurPx, at 1080p height (scaled by height/1080)
+  "blurPx": 28,                            // settings.burnedInBlurPx, px at 1080p shorter side (scaled by min(w,h)/1080)
+  "onscreenText": [ { "id": "t001", "start": 0.0, "end": 12.5, "box": {"x":0.24,"y":0.15,"w":0.52,"h":0.04}, "lines": 1, "align": "center", "color": "#ffffff", "text": "Bu, Britaniya komediyasinin zirvesi idi" } ],  // optional, see On-screen text
   "fontSrc": "fonts/MyFont.ttf" | null,    // local fonts only
   "audio": {
     "ambientSrc": "audio/ambient.wav" | null,
@@ -109,8 +111,10 @@ Schema: `src/schema.ts` (zod). All media paths are relative to the public dir an
 ## Rendering rules
 
 Subtitles (mode `subtitle` / `both`):
-- Font size = `fontSizePct`% of video height. Style px values (`stroke.widthPx`, `shadow.*`, `radiusPx`) are at 1080p and scaled by `height / 1080`.
-  `paddingXPct` is % of width, `paddingYPct` % of height. Position: `anchor` + `marginPct` (% of height), `maxWidthPct` (% of width), `align`.
+- Size base = the video's SHORTER side `base = min(width, height)` (so a vertical 720x1280 video looks like the 16:9 GUI preview). Font size = `fontSizePct`% of `base`.
+  Style px values (`stroke.widthPx`, `shadow.*`, `radiusPx`) and `blurPx` are "px at 1080p shorter side" and scaled by `base / 1080`.
+  `paddingXPct` is % of width, `paddingYPct` % of the shorter side. Position: `anchor` + `marginPct` (% of height), `maxWidthPct` (% of width), `align`.
+  For 16:9 nothing changes (base = height).
 - Background box is per line (`box-decoration-break: clone`). Boxes and text are two stacked layers so a box never hides descenders of the line above.
 - Stroke = `-webkit-text-stroke` with `paint-order: stroke fill` (visible outline = `widthPx`). Shadow = `text-shadow`.
 - Fonts: `fontSource: "google"` looks up `fontFamily` in `@remotion/google-fonts` `getAvailableFonts()` and loads only that family,
@@ -119,8 +123,8 @@ Subtitles (mode `subtitle` / `both`):
 - `lang` = `language` so `textTransform: uppercase` follows Azerbaijani rules.
 
 Burned-in blur (`blurRegion` set):
-- A blurred, muted second copy of the source video (full frame, `filter: blur(blurPx*height/1080)`) is masked by a soft-edged SVG alpha mask
-  (union of rounded rects, feather about 0.6% of height) and drawn over the frame. No tinted or opaque box is drawn behind the new text.
+- A blurred, muted second copy of the source video (full frame, `filter: blur(blurPx*min(w,h)/1080)`) is masked by a soft-edged SVG alpha mask
+  (union of rounded rects, feather about 0.6% of the shorter side) and drawn over the frame. No tinted or opaque box is drawn behind the new text.
 - With `blurTrack`: only the boxes of the old captions active at the current time are blurred (nothing between captions). Without it: the padded
   (2%) `blurRegion` is blurred for every frame.
 - Cue text is horizontally centered on `blurRegion`; text width = max(region width, `maxWidthPct`), clamped to the frame.
@@ -130,6 +134,11 @@ Burned-in blur (`blurRegion` set):
 Fonts: `fontSource: "google"` with optional `fontCssUrl` (a `https://fonts.googleapis.com/css2?...` URL from the fonts.google.com embed code).
 When `fontCssUrl` is set the stylesheet is injected and the render waits until `document.fonts.load` confirms `fontFamily` + weight
 (latin-ext sample text); otherwise the family is looked up in `@remotion/google-fonts`.
+
+On-screen text (`onscreenText`, any mode, from `kickoff.translateOnScreenText`):
+- The item boxes (normalized to the frame, already padded by the producer) join the SAME blurred video copy / soft mask as the burned-in caption boxes while the item is active. No opaque or tinted box.
+- The translation is drawn centered in the box (`src/OnscreenText.tsx`), font family/weight from the job's subtitle style (default style in voiceover-only jobs), color = `item.color`, `lang` = target language.
+- Fit: words are split into exactly `lines` lines (balanced, minimal widest line, measured with canvas `measureText` after the font loaded). Font size = min(box height / (lines * 1.15), 0.97 * box width / widest line width), so it never overflows. Shadow: dark if the color is light (luminance > 0.5), light if it is dark.
 
 Audio:
 - `subtitle`: the video plays with its original soundtrack, untouched (verified: same RMS/peak as the source).
@@ -146,7 +155,8 @@ src/index.ts          registerRoot
 src/Root.tsx          Composition DubbedVideo + calculateMetadata
 src/schema.ts         zod props schema + studio defaults
 src/DubbedVideo.tsx   video + layers by mode
-src/Subtitles.tsx     subtitle layer + burned-in blur
+src/Subtitles.tsx     subtitle layer + shared blur patch
+src/OnscreenText.tsx  on-screen text translation (fit + draw)
 src/fonts.ts          google/local font loading with delayRender
 src/AudioMix.tsx      ambient, ducked vocals, dub clips
 scripts/build-props.mjs, scripts/render.mjs

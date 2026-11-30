@@ -1,15 +1,25 @@
-// Composition DubbedVideo: source video + (subtitles and/or burned-in blur) + (dub audio mix).
+// Composition DubbedVideo: source video + (subtitles and/or burned-in blur) + (on-screen text translation) + (dub audio mix).
 import React from 'react';
 import { AbsoluteFill, staticFile } from 'remotion';
 import { Video } from '@remotion/media';
 import { AudioMix } from './AudioMix';
-import { SubtitleLayer } from './Subtitles';
-import type { DubbedVideoProps } from './schema';
+import { useStyleFont } from './fonts';
+import { OnscreenTextLayer, useActiveOnscreen } from './OnscreenText';
+import { BlurPatch, SubtitleLayer, useBurnedInBoxes } from './Subtitles';
+import type { DubbedVideoProps, Region } from './schema';
 
 export const DubbedVideo: React.FC<DubbedVideoProps> = (props) => {
   const { mode, videoSrc } = props;
   const showSubtitles = mode === 'subtitle' || mode === 'both';
   const dubAudio = mode === 'voiceover' || mode === 'both';
+  const onscreen = props.onscreenText ?? [];
+  const blurRegion = showSubtitles ? (props.blurRegion ?? props.coverRegion ?? null) : null;
+
+  const fontFamily = useStyleFont(props.style, props.fontSrc);
+  const burnedBoxes = useBurnedInBoxes(blurRegion, showSubtitles ? (props.blurTrack ?? null) : null);
+  const activeOnscreen = useActiveOnscreen(onscreen);
+  // One blurred copy of the video, masked by the union of old captions and on-screen text boxes.
+  const blurBoxes: Region[] = [...burnedBoxes, ...activeOnscreen.map((i) => i.box)];
 
   return (
     <AbsoluteFill style={{ backgroundColor: '#000000' }}>
@@ -23,7 +33,9 @@ export const DubbedVideo: React.FC<DubbedVideoProps> = (props) => {
           No videoSrc. Start the studio with --props progress/&lt;JOB_ID&gt;/render/props.json
         </AbsoluteFill>
       )}
-      {showSubtitles ? <SubtitleLayer cues={props.subtitles} style={props.style} blurRegion={props.blurRegion ?? props.coverRegion ?? null} videoSrc={videoSrc} blurTrack={props.blurTrack ?? null} blurPx={props.blurPx ?? 28} fontSrc={props.fontSrc} language={props.language} /> : null}
+      <BlurPatch regions={blurBoxes} videoSrc={videoSrc || null} blurPx={props.blurPx ?? 28} />
+      {showSubtitles ? <SubtitleLayer cues={props.subtitles} style={props.style} blurRegion={blurRegion} fontFamily={fontFamily} language={props.language} /> : null}
+      {onscreen.length ? <OnscreenTextLayer items={onscreen} style={props.style} fontFamily={fontFamily} language={props.language} /> : null}
       {dubAudio ? <AudioMix audio={props.audio} /> : null}
     </AbsoluteFill>
   );

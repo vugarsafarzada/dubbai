@@ -51,6 +51,18 @@ export const regionSchema = z.object({
   h: z.number().min(0).max(1),
 });
 
+// On-screen text (titles, captions, labels) that is blurred and replaced by its translation.
+export const onscreenItemSchema = z.object({
+  id: z.string(),
+  start: z.number().min(0),
+  end: z.number().min(0),
+  box: regionSchema, // normalized to the full frame
+  lines: z.number().int().positive(),
+  align: z.enum(['left', 'center', 'right']).optional(),
+  color: z.string(), // detected text color
+  text: z.string(), // translated text
+});
+
 export const clipSchema = z.object({
   id: z.string(),
   src: z.string(),
@@ -75,7 +87,9 @@ export const dubbedVideoSchema = z.object({
   // Per old caption boxes with times (burned_in_track.json). null/absent: blur the static blurRegion all the time.
   blurTrack: z.array(regionSchema.extend({ start: z.number(), end: z.number() })).nullable().optional(),
   coverRegion: regionSchema.nullable().optional(), // deprecated alias of blurRegion (old props.json)
-  // Blur radius in px at 1080p height (assets/settings.json burnedInBlurPx); scaled by height / 1080 when drawn.
+  // On-screen text items (kickoff.translateOnScreenText). Times already extended by 0.1 s on both ends.
+  onscreenText: z.array(onscreenItemSchema).optional(),
+  // Blur radius in px at 1080p of the shorter side (assets/settings.json burnedInBlurPx); scaled by min(width, height) / 1080 when drawn.
   blurPx: z.number().min(0).optional(),
   // Public path of the local font file (style.fontSource "local"), set by build-props. null for Google fonts.
   fontSrc: z.string().nullable(),
@@ -92,6 +106,7 @@ export const dubbedVideoSchema = z.object({
 export type SubtitleStyle = z.infer<typeof styleSchema>;
 export type Cue = z.infer<typeof cueSchema>;
 export type Region = z.infer<typeof regionSchema>;
+export type OnscreenItem = z.infer<typeof onscreenItemSchema>;
 export type DubClip = z.infer<typeof clipSchema>;
 export type DubbedVideoProps = z.infer<typeof dubbedVideoSchema>;
 

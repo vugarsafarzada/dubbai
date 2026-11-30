@@ -56,3 +56,13 @@ Newest at the bottom. Format: problem, cause, fix.
 - Check blur only frames with `remotion still ... --props <props with subtitles: []>` in the job tmp folder; v-frames always show the new cue on top and the new cues may cover the whole video (no gap frames).
 - The old-caption OCR band is not enough: `remotion still` needs the same `--public-dir`, and re-running render after an earlier render creates the next version (v2 static, v3 tracked here), never an overwrite.
 - fontCssUrl: inject `<link rel=stylesheet>`, wait onload, then `document.fonts.load(weight + " 32px family", "əğıöşüçİ")`; empty result means family/weight missing from the CSS.
+
+## 2026-11-30 (size base, on-screen text)
+
+8. **Vertical videos had text ~1.8x too big.** Styles are tuned in a 16:9 GUI preview, but `fontSizePct` was a % of video height
+   (1280 px on a 720x1280 video). Fix: every size base is the SHORTER side (`min(width, height)`); px values scale by `base / 1080`.
+   `paddingXPct` stays % of width, `maxWidthPct` % of width. 16:9 is unchanged.
+9. **Measuring text before the font loaded gives wrong widths.** `useStyleFont` used to return the same family string before and
+   after loading, so a memoized measurement stayed stale (text overflowed its box by 3%). It now returns the fallback-only stack until
+   the font is loaded, so measuring components re-run. Test stills: `npx remotion still src/index.ts DubbedVideo out.png --frame=30 --props=p.json --public-dir=<dir with video/>`
+   (this ffmpeg has no `drawtext`; make a title video by rendering a still with the composition itself and looping it with `ffmpeg -loop 1`).

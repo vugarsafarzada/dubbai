@@ -189,6 +189,41 @@ if (wantsSubs) {
   }
 }
 
+// On-screen text translation (kickoff.translateOnScreenText): titles/captions/labels blurred and replaced.
+const onscreenText = [];
+if (k.translateOnScreenText === true) {
+  const osFile = path.join(jobDir, 'onscreen', `onscreen_text.${lang}.json`);
+  if (!fs.existsSync(osFile)) {
+    warn(`translateOnScreenText is on but ${rel(osFile)} is missing; no on-screen text is rendered`);
+  } else {
+    const osj = readJson(osFile, 'onscreen_text json');
+    const OS_EXT = 0.1; // seconds added on both ends of each item
+    for (const it of osj.items ?? []) {
+      const text = cleanText(it.target, `on-screen text ${it.id}`);
+      if (it.translate !== true || !text) continue;
+      const b = it.box ?? {};
+      if (!['x', 'y', 'w', 'h'].every((key) => Number.isFinite(b[key]) && b[key] >= 0 && b[key] <= 1) || !(b.w > 0) || !(b.h > 0)) {
+        warn(`on-screen text ${it.id} skipped: bad box ${JSON.stringify(b)}`);
+        continue;
+      }
+      if (!Number.isFinite(it.start) || !Number.isFinite(it.end) || it.end <= it.start) {
+        warn(`on-screen text ${it.id} skipped: bad times`);
+        continue;
+      }
+      onscreenText.push({
+        id: String(it.id),
+        start: round3(Math.max(0, it.start - OS_EXT)),
+        end: round3(Math.min(durationInSeconds, it.end + OS_EXT)),
+        box: { x: b.x, y: b.y, w: Math.min(b.w, 1 - b.x), h: Math.min(b.h, 1 - b.y) },
+        lines: Math.max(1, Math.round(Number(it.lines) || 1)),
+        align: ['left', 'center', 'right'].includes(it.align) ? it.align : 'center',
+        color: typeof it.color === 'string' && it.color ? it.color : '#ffffff',
+        text,
+      });
+    }
+  }
+}
+
 // Audio
 const audio = {
   ambientSrc: null,
@@ -263,6 +298,7 @@ const props = {
   blurRegion,
   blurTrack,
   blurPx,
+  onscreenText,
   fontSrc,
   audio,
 };
@@ -271,7 +307,7 @@ fs.writeFileSync(propsFile, JSON.stringify(props, null, 2) + '\n');
 
 const summary =
   `Props built: ${width}x${height} ${fps}fps ${durationInSeconds}s, mode=${mode}, style=${styleId}, ` +
-  `cues=${subtitles.length}, blur=${blurRegion ? blurPx + 'px' + (blurTrack ? ` (track ${blurTrack.length} cues)` : ' (static)') : 'no'}, dubClips=${audio.clips.length}` +
+  `cues=${subtitles.length}, blur=${blurRegion ? blurPx + 'px' + (blurTrack ? ` (track ${blurTrack.length} cues)` : ' (static)') : 'no'}, onscreenText=${onscreenText.length}, dubClips=${audio.clips.length}` +
   (warnings.length ? `, warnings=${warnings.length}` : '');
 console.log(summary);
 console.log(rel(propsFile));

@@ -81,7 +81,9 @@ export const useStyleFont = (style: SubtitleStyle, fontSrc: string | null): stri
   // First handle is created synchronously so the very first frame already waits for the font.
   const [initialHandle] = useState(() => delayRender(label));
   const usedInitial = useRef(false);
-  const [family, setFamily] = useState(style.fontFamily);
+  // null until the font is loaded: the returned CSS string changes at that moment, so anything that measured
+  // text with the fallback font (on-screen text fit) re-measures.
+  const [family, setFamily] = useState<string | null>(null);
 
   useEffect(() => {
     const handle = usedInitial.current ? delayRender(label) : initialHandle;
@@ -99,5 +101,6 @@ export const useStyleFont = (style: SubtitleStyle, fontSrc: string | null): stri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [style.fontFamily, style.fontSource, style.fontFile, style.fontWeight, style.fontCssUrl, fontSrc]);
 
-  return `"${family}", "Noto Sans", "Helvetica Neue", Arial, sans-serif`;
+  const fallback = '"Noto Sans", "Helvetica Neue", Arial, sans-serif';
+  return family ? `"${family}", ${fallback}` : fallback;
 };

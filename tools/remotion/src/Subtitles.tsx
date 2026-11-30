@@ -2,7 +2,6 @@
 import React, { useMemo } from 'react';
 import { AbsoluteFill, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { Video } from '@remotion/media';
-import { useStyleFont } from './fonts';
 import type { Cue, Region, SubtitleStyle } from './schema';
 
 const COVER_PAD = 0.02; // 2% of width/height on each side of the detected region
@@ -25,8 +24,12 @@ const useActiveCues = (cues: Cue[]): Cue[] => {
   return useMemo(() => cues.filter((c) => t >= c.start && t < c.end && c.text.trim() !== ''), [cues, t]);
 };
 
+// Size base of every style value: the video's SHORTER side (so a vertical 720x1280 video looks like the 16:9 preview).
+export const sizeBase = (width: number, height: number): number => Math.min(width, height);
+
 const textStyle = (style: SubtitleStyle, fontFamily: string, height: number, width: number): React.CSSProperties => {
-  const scale = height / 1080; // style px values are defined at 1080p
+  const base = sizeBase(width, height);
+  const scale = base / 1080; // style px values are defined at 1080p of the shorter side
   const shadows: string[] = [];
   if (style.shadow.enabled) {
     shadows.push(`0px ${style.shadow.offsetYPx * scale}px ${style.shadow.blurPx * scale}px ${style.shadow.color}`);
@@ -35,7 +38,7 @@ const textStyle = (style: SubtitleStyle, fontFamily: string, height: number, wid
   return {
     fontFamily,
     fontWeight: style.fontWeight,
-    fontSize: (style.fontSizePct / 100) * height,
+    fontSize: (style.fontSizePct / 100) * base,
     lineHeight: style.lineHeight,
     textTransform: style.textTransform,
     color: style.color,
@@ -47,7 +50,7 @@ const textStyle = (style: SubtitleStyle, fontFamily: string, height: number, wid
     paintOrder: 'stroke fill',
     // Per line box (like TV subtitles) when the style has a background.
     backgroundColor: bg.enabled ? withOpacity(bg.color, bg.opacity) : undefined,
-    padding: bg.enabled ? `${(bg.paddingYPct / 100) * height}px ${(bg.paddingXPct / 100) * width}px` : undefined,
+    padding: bg.enabled ? `${(bg.paddingYPct / 100) * base}px ${(bg.paddingXPct / 100) * width}px` : undefined,
     borderRadius: bg.enabled ? bg.radiusPx * scale : undefined,
     boxDecorationBreak: 'clone',
     WebkitBoxDecorationBreak: 'clone',
@@ -79,7 +82,7 @@ const coverTextArea = (r: Region, style: SubtitleStyle, width: number, height: n
   const centerX = (r.x + r.w / 2) * width;
   const left = Math.min(Math.max(0, centerX - textW / 2), width - textW);
   // Layout height of one line. Inline vertical padding is drawn outside the line box, so it is not counted.
-  const lineBox = (style.fontSizePct / 100) * height * style.lineHeight;
+  const lineBox = (style.fontSizePct / 100) * sizeBase(width, height) * style.lineHeight;
   const inset = Math.max(0, (r.h * height - lineBox) / 2);
   const bottomRegion = r.y + r.h / 2 >= 0.5;
   const base: React.CSSProperties = {
@@ -90,7 +93,7 @@ const coverTextArea = (r: Region, style: SubtitleStyle, width: number, height: n
     flexDirection: 'column',
     alignItems: 'center',
     textAlign: 'center',
-    gap: 0.01 * height,
+    gap: 0.01 * sizeBase(width, height),
   };
   return bottomRegion
     ? { ...base, top: 0, height: (r.y + r.h) * height, justifyContent: 'flex-end', paddingBottom: inset }
@@ -104,14 +107,15 @@ const FEATHER = 0.006; // soft edge radius, fraction of the frame height
  * A blurred, muted copy of the source video, aligned with the frame, visible only inside the region
  * (solid core = padded region, soft ramp of FEATHER outside it). The blur is applied to the full-frame copy
  * and then masked, so the blur never fades to transparent at the region border.
- * blurPx is defined at 1080p height and scaled by height / 1080.
+ * blurPx is defined at 1080p of the shorter side and scaled by min(width, height) / 1080.
  */
-type BlurCue = Region & { start: number; end: number };
+export type BlurCue = Region & { start: number; end: number };
 
-const BlurPatch: React.FC<{ regions: Region[]; videoSrc: string | null; blurPx: number }> = ({ regions, videoSrc, blurPx }) => {
+export const BlurPatch: React.FC<{ regions: Region[]; videoSrc: string | null; blurPx: number }> = ({ regions, videoSrc, blurPx }) => {
   const { width, height } = useVideoConfig();
   if (!videoSrc || regions.length === 0) return null;
-  const f = FEATHER * height;
+  const base = sizeBase(width, height);
+  const f = FEATHER * base;
   // Soft white rectangles on black as an SVG alpha mask (union of all active boxes).
   const rects = regions
     .map((r) => `<rect x='${r.x * width}' y='${r.y * height}' width='${r.w * width}' height='${r.h * height}' rx='${f}' fill='white'/>`)
@@ -129,7 +133,7 @@ const BlurPatch: React.FC<{ regions: Region[]; videoSrc: string | null; blurPx: 
     WebkitMaskRepeat: 'no-repeat',
     maskRepeat: 'no-repeat',
   };
-  const scale = height / 1080;
+  const scale = base / 1080;
   return (
     <AbsoluteFill data-blur="burned-in" style={mask}>
       <AbsoluteFill style={{ filter: `blur(${blurPx * scale}px)` }}>
@@ -141,35 +145,35 @@ const BlurPatch: React.FC<{ regions: Region[]; videoSrc: string | null; blurPx: 
 
 const alignToFlex ={ left: 'flex-start', center: 'center', right: 'flex-end' } as const;
 
+/** Boxes of old burned-in captions to blur right now (track, or the padded static region when there is no track). */
+export const useBurnedInBoxes = (blurRegion: Region | null, blurTrack: BlurCue[] | null): Region[] => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  if (!blurRegion) return [];
+  if (!blurTrack) return [padRegion(blurRegion)];
+  const t = frame / fps;
+  return blurTrack.filter((c) => t >= c.start && t < c.end);
+};
+
+/**
+ * Subtitle text layer. The blur of old captions is drawn by DubbedVideo (one shared BlurLayer);
+ * here only the new text is placed (on the old caption region when there is one).
+ */
 export const SubtitleLayer: React.FC<{
   cues: Cue[];
   style: SubtitleStyle;
   blurRegion: Region | null;
-  videoSrc: string | null;
-  blurTrack: BlurCue[] | null;
-  blurPx: number;
-  fontSrc: string | null;
+  fontFamily: string;
   language: string | null;
-}> = ({ cues, style, blurRegion, videoSrc, blurTrack, blurPx, fontSrc, language }) => {
+}> = ({ cues, style, blurRegion, fontFamily, language }) => {
   const { width, height } = useVideoConfig();
-  const fontFamily = useStyleFont(style, fontSrc);
   const active = useActiveCues(cues);
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const tNow = frame / fps;
-  const trackBoxes: Region[] = blurTrack ? blurTrack.filter((c) => tNow >= c.start && tNow < c.end) : [];
   const tStyle = textStyle(style, fontFamily, height, width);
 
   if (blurRegion) {
     const r = padRegion(blurRegion);
     return (
       <AbsoluteFill>
-        {/* Blurred for the WHOLE duration: old burned-in text must never be readable. No box behind the new text. */}
-        {blurTrack ? (
-          <BlurPatch regions={trackBoxes} videoSrc={videoSrc} blurPx={blurPx} />
-        ) : (
-          <BlurPatch regions={[r]} videoSrc={videoSrc} blurPx={blurPx} />
-        )}
         <div style={coverTextArea(r, style, width, height)}>
           {active.map((cue) => (
             <div key={cue.id} style={{ maxWidth: '100%' }}>
@@ -195,7 +199,7 @@ export const SubtitleLayer: React.FC<{
         paddingTop: pos.anchor === 'top' ? margin : 0,
         paddingLeft: ((100 - pos.maxWidthPct) / 200) * width,
         paddingRight: ((100 - pos.maxWidthPct) / 200) * width,
-        gap: 0.01 * height,
+        gap: 0.01 * sizeBase(width, height),
       }}
     >
       {active.map((cue) => (
