@@ -29,6 +29,7 @@ Shared code: `_common.py` (job paths, logging, ffprobe, json writer that strips 
 | 4 | `diarize.py` | diarization | transcriber | `transcript/segments.json`, `audio/vocals_16k_mono.wav` | `transcript/segments.json` (speaker), `transcript/speakers.json`, `transcript/speaker_samples/SPKn.wav` |
 | 5 | `detect_burned_subs.py` (subtitle, both) | subtitle_region | visual-analyst | `source/input.*`, `source/probe.json` | `subtitles/frames/*.jpg`, `subtitles/burned_in_region.json` |
 | 5b | `track_burned_subs.py` (if detected) | subtitle_region | visual-analyst | `subtitles/burned_in_region.json`, `source/input.*` | `subtitles/burned_in_track.json` (per old caption: start, end, tight box) |
+| 5d | `tighten_text_boxes.py` (before every render that blurs) | subtitle_region / render | visual-analyst or remotion-engineer | `subtitles/burned_in_track.json`, `onscreen/onscreen_text*.json`, `source/input.*` | same files: track `box` shrunk to the letters (`ocrBox` = original), on-screen `blurBox` |
 | 5c | `detect_onscreen_text.py` (if on-screen text is translated) | translation | visual-analyst | `source/input.*`, `subtitles/burned_in_track.json` or `burned_in_region.json` | `onscreen/onscreen_text.json` (titles, captions, labels: time, box, color, kind, translate) |
 | 6 | `assignments_to_xlsx.py` (voiceover, both) | casting | voice-director | `voices/voice_assignments.json`, `assets/voice-cast/cast.json` | `voices/voice_assignments.xlsx` |
 | 6b | `assignments_to_xlsx.py --from-xlsx` | casting | voice-director | `voices/voice_assignments.xlsx` | `voices/voice_assignments.json` |
@@ -47,6 +48,7 @@ tools/bin/py tools/pipeline/transcribe.py <JOB_ID> [--model REPO] [--language xx
 tools/bin/py tools/pipeline/diarize.py <JOB_ID> [--num-speakers N] [--method auto|pyannote|ecapa] [--threshold 0.7] [--min-speaker-seconds 1.5]
 tools/bin/py tools/pipeline/detect_burned_subs.py <JOB_ID> [--samples 60] [--min-ratio 0.25] [--languages en-US,ru-RU] [--pad 0.015] [--min-conf 0.5] [--any-alignment]
 tools/bin/py tools/pipeline/track_burned_subs.py <JOB_ID> [--fps 10] [--hold 0.5] [--pad 0.012] [--band-margin 0.08] [--min-conf 0.45] [--languages en-US] [--any-alignment]
+tools/bin/py tools/pipeline/tighten_text_boxes.py <JOB_ID> [--fps 10] [--tol 70] [--outline 0.14] [--min-ok 0.5]
 tools/bin/py tools/pipeline/detect_onscreen_text.py <JOB_ID> [--fps 4] [--min-conf 0.45] [--languages en-US] [--pad 0.008] [--max-gap 1] [--min-overlay 1.0] [--merge-gap 3.0]
 tools/bin/py tools/pipeline/assignments_to_xlsx.py <JOB_ID> [--from-xlsx]
 tools/bin/py tools/pipeline/mix_audio.py <JOB_ID> [mix|fit] [--lang az] [--max-tempo 1.15] [--no-tempo] [--duck-db -20] [--gap-db -8] [--ambient-db 0] [--tts-db 0] [--out dub_mix.wav] [--strict]

@@ -19,7 +19,7 @@ export const DubbedVideo: React.FC<DubbedVideoProps> = (props) => {
   const burnedBoxes = useBurnedInBoxes(blurRegion, showSubtitles ? (props.blurTrack ?? null) : null);
   const activeOnscreen = useActiveOnscreen(onscreen);
   // One blurred copy of the video, masked by the union of old captions and on-screen text boxes.
-  const blurBoxes: Region[] = [...burnedBoxes, ...activeOnscreen.map((i) => i.box)];
+  const blurBoxes: Region[] = [...burnedBoxes, ...activeOnscreen.map((i) => i.blurBox ?? i.box)];
 
   return (
     <AbsoluteFill style={{ backgroundColor: '#000000' }}>

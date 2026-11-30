@@ -147,6 +147,18 @@ if (wantsSubs) {
 const styleId = k.subtitleStyle || settings.defaultSubtitleStyle;
 if (!styleId) fail('kickoff.subtitleStyle is not set and assets/settings.json has no defaultSubtitleStyle');
 const style = readJson(path.join(ROOT, 'assets', 'subtitle-styles', `${styleId}.json`), `subtitle style "${styleId}"`);
+// Per-job override: kickoff.subtitleStyleOverrides is deep-merged over the shared style (the style file is never edited).
+const deepMerge = (a, b) => {
+  for (const [key, v] of Object.entries(b)) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && a[key] && typeof a[key] === 'object') deepMerge(a[key], v);
+    else a[key] = v;
+  }
+  return a;
+};
+if (k.subtitleStyleOverrides && typeof k.subtitleStyleOverrides === 'object') {
+  deepMerge(style, k.subtitleStyleOverrides);
+  console.log(`Style overrides applied: ${JSON.stringify(k.subtitleStyleOverrides)}`);
+}
 let fontFile = null;
 if (style.fontSource === 'local') {
   if (!style.fontFile) fail(`style ${styleId} has fontSource "local" but no fontFile`);
@@ -171,7 +183,10 @@ if (wantsSubs) {
     if (fs.existsSync(trackFile)) {
       const tr = readJson(trackFile, 'burned_in_track.json');
       const EXT = 0.12; // seconds added on both ends of each old caption
-      const PAD = 0.01; // extra box padding (fraction of width/height) on each side
+      // Extra box padding on each side (fraction of width/height). Tightened tracks (tighten_text_boxes.py) are already
+      // padded around the letters, so they get none: extra padding is what made the blur cover empty background.
+      const PAD = tr.tight === true ? 0 : 0.01;
+      if (tr.tight !== true) warn('burned_in_track.json is not tightened: run tools/bin/py tools/pipeline/tighten_text_boxes.py ' + jobId + ' (blur boxes are bigger than the letters)');
       blurTrack = (tr.cues ?? []).map((c) => {
         const x = Math.max(0, c.box.x - PAD);
         const y = Math.max(0, c.box.y - PAD);
@@ -190,6 +205,11 @@ if (wantsSubs) {
 }
 
 // On-screen text translation (kickoff.translateOnScreenText): titles/captions/labels blurred and replaced.
+// blurBox (tighten_text_boxes.py): tight box around the original letters for the blur; box stays the text area.
+const blurBoxOf = (bb) =>
+  bb && ['x', 'y', 'w', 'h'].every((key) => Number.isFinite(bb[key]) && bb[key] >= 0 && bb[key] <= 1) && bb.w > 0 && bb.h > 0
+    ? { x: bb.x, y: bb.y, w: Math.min(bb.w, 1 - bb.x), h: Math.min(bb.h, 1 - bb.y) }
+    : null;
 const onscreenText = [];
 if (k.translateOnScreenText === true) {
   const osFile = path.join(jobDir, 'onscreen', `onscreen_text.${lang}.json`);
@@ -198,6 +218,7 @@ if (k.translateOnScreenText === true) {
   } else {
     const osj = readJson(osFile, 'onscreen_text json');
     const OS_EXT = 0.1; // seconds added on both ends of each item
+    const noBlurBox = [];
     for (const it of osj.items ?? []) {
       const text = cleanText(it.target, `on-screen text ${it.id}`);
       if (it.translate !== true || !text) continue;
@@ -210,17 +231,20 @@ if (k.translateOnScreenText === true) {
         warn(`on-screen text ${it.id} skipped: bad times`);
         continue;
       }
+      if (!blurBoxOf(it.blurBox)) noBlurBox.push(String(it.id));
       onscreenText.push({
         id: String(it.id),
         start: round3(Math.max(0, it.start - OS_EXT)),
         end: round3(Math.min(durationInSeconds, it.end + OS_EXT)),
         box: { x: b.x, y: b.y, w: Math.min(b.w, 1 - b.x), h: Math.min(b.h, 1 - b.y) },
+        ...(blurBoxOf(it.blurBox) ? { blurBox: blurBoxOf(it.blurBox) } : {}),
         lines: Math.max(1, Math.round(Number(it.lines) || 1)),
         align: ['left', 'center', 'right'].includes(it.align) ? it.align : 'center',
         color: typeof it.color === 'string' && it.color ? it.color : '#ffffff',
         text,
       });
     }
+    if (noBlurBox.length) warn(`on-screen items without blurBox (blur uses the whole text box): ${noBlurBox.join(', ')}. Run tools/bin/py tools/pipeline/tighten_text_boxes.py ${jobId}`);
   }
 }
 

@@ -15,12 +15,16 @@ You are the **visual-analyst** of DubbAI. You look at frames (Read the PNG files
   caption is visible and its exact box. The render blurs only those boxes at those times (never a wide static blur,
   never an opaque cover box). Check 2 boxes on frames with ffmpeg `drawbox`; if OCR misses a stylized font, rerun with
   `--min-conf 0.3` or `--languages`, and log it.
+- Then `tools/bin/py tools/pipeline/tighten_text_boxes.py <JOB_ID>`: shrinks every blur box to the letters (OCR boxes
+  are about twice as tall as the text; owner rule: the blur must not cover empty background). Draw 2 tightened boxes
+  on frames: the whole word incl. outline must be inside.
 
 ## Stage: onscreen_text (only if kickoff `translateOnScreenText` is true)
 - `tools/bin/py tools/pipeline/detect_onscreen_text.py <JOB_ID>` -> `onscreen/onscreen_text.json`.
 - For every `translate: true` item draw its box on one frame (ffmpeg `drawbox`) and look at it: box must cover the whole
   text, time range must match. Watermarks/handles and scene text (packaging, signs) must be `translate: false`.
-  Fix flags or boxes in the file and log every fix. Then hand over to the translator.
+  Fix flags or boxes in the file and log every fix. Then run `tools/bin/py tools/pipeline/tighten_text_boxes.py <JOB_ID>`
+  (adds the tight `blurBox`; rerun after any box fix) and hand over to the translator.
 
 ## Speaker visuals (for the transcriber)
 - Frames at given times: `ffmpeg -ss <t> -i progress/<JOB_ID>/source/input.* -frames:v 1 progress/<JOB_ID>/tmp/<name>.png`.

@@ -49,6 +49,8 @@ kickoff `translateOnScreenText` is true.)
 - If detected: `py tools/pipeline/track_burned_subs.py J` -> `subtitles/burned_in_track.json` (each old caption's
   start/end and tight box, sampled at 10 fps; short gaps bridged so no word leaks). The render blurs only these boxes,
   only while they are visible.
+- Then `py tools/pipeline/tighten_text_boxes.py J` (shrinks each track box to the letters; re-run after 6b too).
+  `build-props` warns when the track or an on-screen item is not tightened.
 - Look at 2 to 3 frames in `subtitles/frames/` to confirm the band contains every old subtitle line (one and two line
   cues), and draw 2 track boxes on frames (ffmpeg drawbox) to confirm they fit the words.
 
@@ -57,6 +59,10 @@ kickoff `translateOnScreenText` is true.)
   labels) with time range, box, lines, align, color, `kind` and a default `translate` flag. Speech subtitles are
   excluded (they are handled by `burned_in_track.json`); watermarks/handles and scene text default to `translate: false`.
 - visual-analyst: look at 1 frame per `translate: true` item (ffmpeg drawbox) and fix wrong flags or boxes; log it.
+- After the visual-analyst check (and again whenever a box changes): `py tools/pipeline/tighten_text_boxes.py J`.
+  It shrinks every blur box to the letters (OCR line boxes are about twice as tall as the text; owner: the blur must
+  not cover empty background). Burned-in track `box` is tightened (`ocrBox` keeps the original), on-screen items get
+  `blurBox` in every `onscreen_text*.json` (`box` stays the text area for the translation). Idempotent.
 - translator: write `onscreen/onscreen_text.<lang>.json` = the same items plus `target` (short, fits the box; keep the
   line count; same tone; no em dash). Items with `translate: false` keep `target: ""`.
 - The render blurs each translated item's box only while it is visible and draws `target` fitted into that box.

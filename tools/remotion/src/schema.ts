@@ -57,6 +57,7 @@ export const onscreenItemSchema = z.object({
   start: z.number().min(0),
   end: z.number().min(0),
   box: regionSchema, // normalized to the full frame
+  blurBox: regionSchema.optional(), // tight box around the original letters (tighten_text_boxes.py); blur uses it, text uses box
   lines: z.number().int().positive(),
   align: z.enum(['left', 'center', 'right']).optional(),
   color: z.string(), // detected text color
