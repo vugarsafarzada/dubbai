@@ -44,3 +44,4 @@ Newest at the bottom. Format: problem, cause, fix.
 
 10. **Studio serves public files under `window.remotion_staticBase` (`/static-<hash>/...`), not `/public/`.** When curling
     the studio to check media, read the base from the HTML first; `/public/...` returns the SPA HTML with status 200.
+- 2026-11-30: headless Chrome `--screenshot` of Remotion Studio never finishes (the studio keeps a live connection, virtual time never settles) -> do visual QA on rendered frames with ffmpeg instead; check studio health with HTTP (page 200, `/public/<file>` 200).
