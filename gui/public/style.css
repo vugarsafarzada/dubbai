@@ -275,3 +275,13 @@ legend label { display: inline-flex; gap: 6px; align-items: center; cursor: poin
   #main { padding: 16px; overflow: visible; }
 }
 .field > .seg { align-self: flex-start; }
+
+/* ---------- modal ---------- */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; z-index: 100; padding: 16px; }
+.modal { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px; padding: 22px; width: min(460px, 100%); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45); }
+.modal h2 { margin: 0; font-size: 18px; }
+.modal p { margin: 0; line-height: 1.5; }
+.modal .small { font-size: 12.5px; }
+.modal-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); }
+.modal-check input { margin-top: 3px; accent-color: var(--accent); }
+.modal-actions { justify-content: flex-end; margin-top: 4px; }

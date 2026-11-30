@@ -567,6 +567,16 @@ route('POST', '/api/jobs/([^/]+)/kickoff', async (req, res, [rawId]) => {
   await runCli(['stage', id, 'kickoff', 'done']);
   json(res, jobState(id));
 });
+route('DELETE', '/api/jobs/([^/]+)', async (req, res, [rawId]) => {
+  const id = decodeURIComponent(rawId);
+  readJob(id);
+  const { outputs } = await readBody(req);
+  const st = chats.get(chatKey(id));
+  if (st?.proc) { st.killed = true; st.proc.kill('SIGTERM'); chats.delete(chatKey(id)); }
+  if (studio && studio.jobId === id) killStudio();
+  await runCli(['delete', id, ...(outputs ? ['--outputs'] : [])]);
+  json(res, { ok: true, deleted: id, outputs: !!outputs });
+});
 route('POST', '/api/jobs/([^/]+)/finalize', async (req, res, [rawId]) => {
   const id = decodeURIComponent(rawId);
   readJob(id);

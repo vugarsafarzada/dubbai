@@ -101,6 +101,7 @@ const cmd = {
   version <job> <file> [notes]                       register output/<job>/<file> as a version
   next-version <job>                                 print next free output path (vN.mp4)
   finalize <job> <vN.mp4>                            copy version to final.mp4, mark job done
+  delete <job> [--outputs]                           delete progress/<job> (and output/<job> with --outputs)
   session-brief                                      summary of unfinished jobs (SessionStart hook)
   settings [key] [value]                             read or write assets/settings.json
   lint-dash [path]                                   find em dash characters (exit 1 if any)`);
@@ -262,6 +263,17 @@ const cmd = {
     const r = j.stages.find((s) => s.key === 'review'); r.status = 'done'; r.finishedAt = new Date().toISOString();
     writeJob(j);
     log(id, 'chef', `User approved ${j.final}; copied to output/${id}/final.mp4. Job done.`);
+  },
+
+  delete(id, ...flags) {
+    // Permanently removes progress/<id>/; with --outputs also output/<id>/. The input file is never touched.
+    if (!id || id.includes('/') || id.includes('..')) die('usage: delete <job> [--outputs]');
+    readJob(id);
+    fs.rmSync(jobDir(id), { recursive: true, force: true });
+    const outDir = path.join(P.output, id);
+    const withOutputs = flags.includes('--outputs');
+    if (withOutputs) fs.rmSync(outDir, { recursive: true, force: true });
+    console.log(`deleted progress/${id}${withOutputs ? ` and output/${id}` : fs.existsSync(outDir) ? ` (kept output/${id})` : ''}`);
   },
 
   'session-brief'() {

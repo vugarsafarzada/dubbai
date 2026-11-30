@@ -148,6 +148,40 @@ async function renderNew() {
 }
 
 // ---------- job view ----------
+// ---------- delete job (confirm modal) ----------
+function confirmDeleteJob(job) {
+  const outputs = h('input', { type: 'checkbox' });
+  const cancelBtn = h('button', { class: 'btn' }, 'Cancel');
+  const deleteBtn = h('button', { class: 'btn btn-accent' }, 'Delete');
+  const overlay = h('div', { class: 'modal-overlay' },
+    h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' },
+      h('h2', {}, 'Delete this job?'),
+      h('p', { class: 'muted' }, 'Are you sure? ', h('b', {}, job.inputName || job.id), ' and all its work files (progress/', h('span', { class: 'mono' }, job.id), ') will be deleted permanently. This cannot be undone.'),
+      h('label', { class: 'modal-check' }, outputs, h('span', {}, 'Also delete outputs (output/', h('span', { class: 'mono' }, job.id), ': all rendered versions and final.mp4)')),
+      h('p', { class: 'muted small' }, 'The original file in input/ is kept.'),
+      h('div', { class: 'row modal-actions' }, cancelBtn, deleteBtn)));
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  document.addEventListener('keydown', onKey);
+  cancelBtn.addEventListener('click', close);
+  deleteBtn.addEventListener('click', async () => {
+    deleteBtn.disabled = true; cancelBtn.disabled = true; deleteBtn.textContent = 'Deleting...';
+    try {
+      await api('DELETE', `/api/jobs/${encodeURIComponent(job.id)}`, { outputs: outputs.checked });
+      close();
+      toast(`Job deleted${outputs.checked ? ' with its outputs' : ''}`);
+      location.hash = '#/';
+      refreshJobs();
+    } catch (e) {
+      toast(e.message, true);
+      deleteBtn.disabled = false; cancelBtn.disabled = false; deleteBtn.textContent = 'Delete';
+    }
+  });
+  document.body.append(overlay);
+  cancelBtn.focus();
+}
+
 async function renderJob(id) {
   let state = await api('GET', `/api/jobs/${encodeURIComponent(id)}`);
   const [styles, jargons] = await Promise.all([api('GET', '/api/styles'), api('GET', '/api/jargons')]);
@@ -160,7 +194,8 @@ async function renderJob(id) {
     h('div', { style: { minWidth: 0 } },
       h('div', { class: 'row' }, h('h1', {}, state.job.inputName || id), statusSlot),
       h('div', { class: 'sub' }, h('span', { class: 'mono' }, id), '  ·  ', state.job.inputPath, state.job.source?.url ? h('span', {}, '  ·  ', h('a', { href: state.job.source.url, target: '_blank', rel: 'noopener' }, 'source URL')) : null)),
-    h('div', { class: 'row' }, remotionBtn));
+    h('div', { class: 'row' }, remotionBtn,
+      h('button', { class: 'btn btn-danger', onclick: () => confirmDeleteJob(state.job) }, 'Delete job')));
 
   // progress hero
   const pct = h('div', { class: 'pct' }); const bigBar = h('i');
