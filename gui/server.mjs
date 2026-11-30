@@ -333,7 +333,8 @@ async function handleChat(req, res) {
   const jobId = body.jobId || null;
   const message = String(body.message || '').trim();
   if (!message) throw bad('empty message');
-  if (jobId) readJob(jobId);
+  if (!jobId) throw bad('chat lives in the job screen: jobId is required');
+  readJob(jobId);
   const key = chatKey(jobId);
   if (chats.has(key)) throw new HttpError(409, 'the chef is still answering the previous message');
   const cp = chatPaths(jobId);

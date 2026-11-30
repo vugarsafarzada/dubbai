@@ -33,14 +33,13 @@ async function route() {
   if (cleanup) { try { cleanup(); } catch { /* ignore */ } cleanup = null; }
   const hash = location.hash || '#/';
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.remove('active'));
-  const nav = hash.startsWith('#/chat') ? 'chat' : hash.startsWith('#/styles') ? 'styles' : hash.startsWith('#/assets') ? 'assets' : hash === '#/' ? 'home' : null;
+  const nav = hash.startsWith('#/styles') ? 'styles' : hash.startsWith('#/assets') ? 'assets' : hash === '#/' ? 'home' : null;
   if (nav) document.querySelector(`[data-nav="${nav}"]`)?.classList.add('active');
   main.replaceChildren();
   main.scrollTop = 0;
   try {
     if (hash.startsWith('#/job/')) cleanup = await renderJob(currentJobId());
     else if (hash === '#/new') cleanup = await renderNew();
-    else if (hash === '#/chat') cleanup = renderGlobalChat();
     else if (hash.startsWith('#/styles')) cleanup = await renderStylesPage(main);
     else if (hash.startsWith('#/assets')) cleanup = await renderAssetsPage(main);
     else cleanup = await renderHome();
@@ -70,15 +69,6 @@ async function renderHome() {
         h('div', { class: 'input-list', style: { maxHeight: 'none' } }, unfinished.length ? unfinished.map(row) : h('div', { class: 'empty' }, 'Nothing in progress.'))),
       h('div', { class: 'card' }, h('h2', {}, `Finished (${done.length})`),
         h('div', { class: 'input-list', style: { maxHeight: 'none' } }, done.length ? done.map(row) : h('div', { class: 'empty' }, 'No finished jobs yet.')))));
-}
-
-// ---------- global chat ----------
-function renderGlobalChat() {
-  const chat = createChat({ title: 'Chef (global)' });
-  main.append(
-    h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Chef chat'), h('div', { class: 'sub' }, 'General conversation with the chef, not tied to a job. Session is stored in gui/data/session.json.'))),
-    h('div', { style: { height: 'calc(100vh - 150px)', maxWidth: '900px' } }, chat.el));
-  return () => chat.destroy();
 }
 
 // ---------- new job ----------

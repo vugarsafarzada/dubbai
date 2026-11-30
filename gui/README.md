@@ -19,8 +19,8 @@ The server binds to 127.0.0.1 only.
 - Job view: kickoff form (saved with `dubbai.mjs kickoff` + `dubbai.mjs stage <id> kickoff done`), progress, ETA, stages, agents,
   live `PROGRESS_LOG.md`, agent dialog (`agents/messages.jsonl`), voice assignments, outputs with an inline player and
   "Approve as final" (`dubbai.mjs finalize`), "Open in Remotion" (Remotion Studio on `remotionStudioPort`).
-- Chef chat: per job (session in `progress/<id>/chat/session.json`, history in `chat/chat.jsonl`) and global
-  (`gui/data/session.json`, `gui/data/chat.jsonl`). Runs `claude -p ... --output-format stream-json` in the project root with
+- Chef chat: only inside the job screen, one conversation per job (session in `progress/<id>/chat/session.json`,
+  history in `chat/chat.jsonl`). Runs `claude -p ... --output-format stream-json` in the project root with
   `--permission-mode <chefPermissionMode>` (default `bypassPermissions`) and `--resume <session>`.
 - Subtitle styles: edit every field with a live 16:9 preview and a fake burned-in subtitle toggle. `canCoverBurnedIn` is derived
   (background on and opacity >= 0.95).

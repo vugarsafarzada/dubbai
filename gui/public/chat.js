@@ -1,4 +1,4 @@
-// Chat with the chef (Claude Code CLI spawned by the server). Used in the job view and on the global chat page.
+// Chat with the chef (Claude Code CLI spawned by the server). Used only inside the job view (every chat belongs to a job).
 import { h, api, streamPost, toast, md, fmtTime } from './lib.js';
 
 export function createChat({ jobId = null, title = 'Chef', quick = [] } = {}) {
