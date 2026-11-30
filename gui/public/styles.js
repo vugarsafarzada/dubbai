@@ -73,11 +73,13 @@ function loadPickerFonts(google) {
 export function renderPreview(frame, s, { text, burned, blurPx = 28 }) {
   const W = frame.clientWidth; const H = W * 9 / 16; const k = H / 1080;
   frame.querySelectorAll('.burned, .blurzone, .sub-pos').forEach((e) => e.remove());
+  let burnedEl = null;
   if (burned) {
-    frame.append(h('div', { class: 'burned', style: {
+    burnedEl = h('div', { class: 'burned', style: {
       left: `${BURNED.x * W}px`, top: `${BURNED.y * H}px`, width: `${BURNED.w * W}px`, height: `${BURNED.h * H}px`,
       fontSize: `${H * 0.045}px`, WebkitTextStroke: `${Math.max(1, 5 * k)}px #000`,
-    } }, 'Original burned-in subtitle text'));
+    } }, h('span', {}, 'Original burned-in subtitle text'));
+    frame.append(burnedEl);
   }
   const box = h('div', { class: 'sub-box', style: {
     fontFamily: `"${s.fontFamily}", sans-serif`, fontWeight: String(s.fontWeight), fontSize: `${(s.fontSizePct / 100) * H}px`,
@@ -96,10 +98,12 @@ export function renderPreview(frame, s, { text, burned, blurPx = 28 }) {
   const justify = { left: 'flex-start', right: 'flex-end', center: 'center' }[s.position.align] || 'center';
   let pos;
   if (burned) {
-    // Same rule as the render: blur the detected region (padded 2% each side) for the whole video, never an opaque
-    // cover box; the new subtitle is centered on the region and drawn with its own style on top.
+    // Same rule as the render: the blur follows the old caption itself (its own tight box, padded ~1.2%), never a wide
+    // static zone and never an opaque cover box; the new subtitle is centered on the caption band, its own style on top.
+    const fr = frame.getBoundingClientRect(); const tr = burnedEl.firstChild.getBoundingClientRect();
+    const pad = 0.012 * H;
     frame.append(h('div', { class: 'blurzone', style: {
-      left: `${(BURNED.x - 0.02) * W}px`, top: `${(BURNED.y - 0.02) * H}px`, width: `${(BURNED.w + 0.04) * W}px`, height: `${(BURNED.h + 0.04) * H}px`,
+      left: `${tr.left - fr.left - pad}px`, top: `${tr.top - fr.top - pad}px`, width: `${tr.width + 2 * pad}px`, height: `${tr.height + 2 * pad}px`,
       backdropFilter: `blur(${blurPx * k}px)`, WebkitBackdropFilter: `blur(${blurPx * k}px)`,
     } }));
     pos = h('div', { class: 'sub-pos', style: {

@@ -9,7 +9,8 @@ You are the **remotion-engineer** of DubbAI.
 
 ## Stage: render
 - `node tools/remotion/scripts/build-props.mjs <JOB_ID>` -> `render/props.json`. Burned-in subtitles are hidden with a
-  blur over `blurRegion` (never an opaque cover box). QA a gap frame with OCR: no old caption text may be readable.
+  dynamic blur from `blurTrack` (per old caption, only while visible; never a wide static blur or an opaque cover box).
+  QA: OCR frames inside old cues (no old text readable) and frames with no old caption (no blur visible).
 - `node tools/remotion/scripts/render.mjs <JOB_ID> --notes "<what changed>" [--rebuild]` -> `output/<JOB_ID>/vN.mp4`, registered. Use `--rebuild` after any input change.
 - QA: extract 3 frames during cues (`ffmpeg -ss <t> -i output/<JOB_ID>/vN.mp4 -frames:v 1 progress/<JOB_ID>/tmp/qa_N.png`)
   and look at them; check audio with ffprobe. Ask the visual-analyst for a second look on doubtful frames.

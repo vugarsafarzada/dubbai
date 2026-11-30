@@ -28,6 +28,7 @@ Shared code: `_common.py` (job paths, logging, ffprobe, json writer that strips 
 | 3 | `transcribe.py` | transcription | transcriber | `audio/vocals_16k_mono.wav` | `transcript/whisper.raw.json`, `transcript/segments.json` |
 | 4 | `diarize.py` | diarization | transcriber | `transcript/segments.json`, `audio/vocals_16k_mono.wav` | `transcript/segments.json` (speaker), `transcript/speakers.json`, `transcript/speaker_samples/SPKn.wav` |
 | 5 | `detect_burned_subs.py` (subtitle, both) | subtitle_region | visual-analyst | `source/input.*`, `source/probe.json` | `subtitles/frames/*.jpg`, `subtitles/burned_in_region.json` |
+| 5b | `track_burned_subs.py` (if detected) | subtitle_region | visual-analyst | `subtitles/burned_in_region.json`, `source/input.*` | `subtitles/burned_in_track.json` (per old caption: start, end, tight box) |
 | 6 | `assignments_to_xlsx.py` (voiceover, both) | casting | voice-director | `voices/voice_assignments.json`, `assets/voice-cast/cast.json` | `voices/voice_assignments.xlsx` |
 | 6b | `assignments_to_xlsx.py --from-xlsx` | casting | voice-director | `voices/voice_assignments.xlsx` | `voices/voice_assignments.json` |
 | 7 | `mix_audio.py fit` (after TTS) | tts | audio-engineer | `translation/translation.<lang>.json`, `voices/tts/*` | `voices/fit_report.json` |
@@ -44,6 +45,7 @@ tools/bin/py tools/pipeline/separate.py <JOB_ID> [--device auto|mps|cpu] [--mode
 tools/bin/py tools/pipeline/transcribe.py <JOB_ID> [--model REPO] [--language xx] [--max-segment 12] [--prompt TEXT] [--no-condition] [--silence-skip SEC] [--input original]
 tools/bin/py tools/pipeline/diarize.py <JOB_ID> [--num-speakers N] [--method auto|pyannote|ecapa] [--threshold 0.7] [--min-speaker-seconds 1.5]
 tools/bin/py tools/pipeline/detect_burned_subs.py <JOB_ID> [--samples 60] [--min-ratio 0.25] [--languages en-US,ru-RU] [--pad 0.015] [--min-conf 0.5] [--any-alignment]
+tools/bin/py tools/pipeline/track_burned_subs.py <JOB_ID> [--fps 10] [--hold 0.5] [--pad 0.012] [--band-margin 0.08] [--min-conf 0.45] [--languages en-US] [--any-alignment]
 tools/bin/py tools/pipeline/assignments_to_xlsx.py <JOB_ID> [--from-xlsx]
 tools/bin/py tools/pipeline/mix_audio.py <JOB_ID> [mix|fit] [--lang az] [--max-tempo 1.15] [--no-tempo] [--duck-db -20] [--gap-db -8] [--ambient-db 0] [--tts-db 0] [--out dub_mix.wav] [--strict]
 tools/bin/download.sh <url> [--dry-run] [extra yt-dlp args]
@@ -74,6 +76,7 @@ tools/bin/py tools/pipeline/separate.py $JOB
 tools/bin/py tools/pipeline/transcribe.py $JOB
 tools/bin/py tools/pipeline/diarize.py $JOB
 tools/bin/py tools/pipeline/detect_burned_subs.py $JOB
+tools/bin/py tools/pipeline/track_burned_subs.py $JOB
 ```
 
 Measured on the 29 s two-speaker test clip (M4 Pro, warm caches): extract 0.3 s, separate 12 s (mps),

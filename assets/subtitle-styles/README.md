@@ -25,8 +25,9 @@ The Remotion composition `DubbedVideo` renders them (see `tools/remotion/README.
 
 If `progress/<JOB_ID>/subtitles/burned_in_region.json` has `detected: true`:
 
-1. Remotion blurs the detected region (padded about 2% each side, soft edges) for the WHOLE video duration.
-   Strength: `burnedInBlurPx` in `assets/settings.json` (px at 1080p height). The old text must be unreadable at every
-   frame, also between cues.
-2. The new subtitle is centered on that region and drawn with the chosen style on top of the blur.
-3. Never hide old subtitles with an opaque or tinted cover box (owner rule, it looks bad). Every style works with blur.
+1. `track_burned_subs.py` writes `subtitles/burned_in_track.json`: every old caption with its start, end and tight box.
+2. Remotion blurs ONLY those boxes, ONLY while each old caption is visible (dynamic, second by second, soft edges).
+   Strength: `burnedInBlurPx` in `assets/settings.json` (px at 1080p height). The old text must be unreadable.
+3. The new subtitle is centered on the caption band and drawn with the chosen style on top of the blur.
+4. Never one wide static blur for the whole video and never an opaque or tinted cover box (owner rules).
+   Every style works.

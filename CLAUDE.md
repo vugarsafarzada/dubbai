@@ -75,10 +75,11 @@ then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
 ### Subtitle
 - Whisper transcript (JSON) -> translation -> Remotion renders subtitles with the chosen style -> export.
 - If the video already has burned-in subtitles (`subtitles/burned_in_region.json` detected), the old subtitle region
-  is hidden with a **blur** for the whole video (strength `burnedInBlurPx` in `assets/settings.json`), and the new
-  subtitles sit centered on that region, drawn with the chosen style on top of the blur. The old text must be
-  unreadable at every frame. Never hide old subtitles with an opaque or tinted cover box (owner rule: it looks bad).
-  Every style works with blur; there is no "style cannot cover" stop anymore.
+  is hidden with a **dynamic blur** that follows the old captions second by second: blur only while an old caption is
+  on screen and only over that caption's own box (`subtitles/burned_in_track.json`, from `track_burned_subs.py`).
+  Never one wide static blur for the whole video, never an opaque or tinted cover box (owner rules: both look bad).
+  Strength `burnedInBlurPx` in `assets/settings.json`. The new subtitles sit centered on the caption band, drawn with
+  the chosen style on top. The old text must be unreadable at every frame. Every style works with blur.
 - Subtitle lines: max `style.maxLines` lines, about 42 characters per line, at least 1.0 s on screen,
   reading speed about 17 characters per second max. Split or condense cues to respect that.
 

@@ -2,6 +2,9 @@
 
 `tools/bin/py tools/pipeline/detect_burned_subs.py <JOB_ID> [--samples 60] [--languages en-US,ru-RU]`
 
+Then, when subtitles were detected: `tools/bin/py tools/pipeline/track_burned_subs.py <JOB_ID>` tracks every old caption
+over time (10 fps band crop + OCR) into `subtitles/burned_in_track.json`, which drives the dynamic blur in the render.
+
 Needed for dubbing type `subtitle` / `both`: if the video already has hard subtitles, our new subtitles must cover
 them completely. Uses Apple Vision text recognition through `ocrmac` (offline, fast on Apple Silicon).
 

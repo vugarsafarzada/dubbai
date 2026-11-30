@@ -45,8 +45,11 @@ intake -> kickoff -> ┬ audio_separation ┐
 
 ## 6. subtitle_region (visual-analyst, subtitle/both only, parallel with 3 to 5)
 - `py tools/pipeline/detect_burned_subs.py J` -> `subtitles/burned_in_region.json`.
-- Look at 2 to 3 frames in `subtitles/frames/` to confirm the region contains every old subtitle line (one and two
-  line cues). Widen it if needed. The render blurs this region for the whole video.
+- If detected: `py tools/pipeline/track_burned_subs.py J` -> `subtitles/burned_in_track.json` (each old caption's
+  start/end and tight box, sampled at 10 fps; short gaps bridged so no word leaks). The render blurs only these boxes,
+  only while they are visible.
+- Look at 2 to 3 frames in `subtitles/frames/` to confirm the band contains every old subtitle line (one and two line
+  cues), and draw 2 track boxes on frames (ffmpeg drawbox) to confirm they fit the words.
 
 ## 7. translation (translator)
 - Input: `transcript/segments.json`, `transcript/speakers.json`, kickoff, jargon group file (only if `useJargons`).
@@ -79,7 +82,7 @@ intake -> kickoff -> ┬ audio_separation ┐
 
 ## 11. render (remotion-engineer)
 - `node tools/remotion/scripts/build-props.mjs J` -> `render/props.json` (+ media symlinks in `render/public/`).
-  A detected burned-in region becomes `blurRegion` (blurred for the whole video, any style works).
+  `burned_in_track.json` becomes `blurTrack` (per-cue blur boxes over time; static `blurRegion` is only a fallback).
 - `node tools/remotion/scripts/render.mjs J --notes "<notes>"` -> `output/J/vN.mp4` (registered as version).
 - QA: extract 3 frames during cues and look at them (text, letters like ə ş ğ ı, blur hides the old captions also
   in gaps between cues: OCR a gap frame, no old text must be readable), check audio streams.
