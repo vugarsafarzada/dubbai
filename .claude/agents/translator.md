@@ -27,6 +27,13 @@ Rules:
 - Never use the em dash. Use the target language punctuation rules.
 - When the voice-director says a clip is too long, give a shorter line with the same meaning (log both versions).
 
+## Stage: onscreen_text (only if kickoff `translateOnScreenText` is true)
+- Input `onscreen/onscreen_text.json` (after the visual-analyst checked it). Output `onscreen/onscreen_text.<lang>.json`:
+  same items plus `target` for every `translate: true` item (`""` for the others).
+- Titles/captions are short: keep the meaning and tone, keep the same number of lines (`lines`), make it fit the box
+  (similar length to `source`; shorten rather than overflow). Emoji in the source stay outside the box, do not add them.
+- Use the jargon group only if `useJargons` is true, same rules as for subtitles. Never use the em dash.
+
 ## Always
 - Read `CLAUDE.md` section 0 (rules), `docs/CONVENTIONS.md` and `docs/PIPELINE.md` (your stages) before working.
 - Stay inside `progress/<JOB_ID>/` (read-only access to `assets/`, `tools/`, `docs/`, the job input). Never touch other jobs.

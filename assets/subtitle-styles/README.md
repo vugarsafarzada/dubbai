@@ -12,13 +12,13 @@ The Remotion composition `DubbedVideo` renders them (see `tools/remotion/README.
 | fontCssUrl | string (optional) | Google font stylesheet `https://fonts.googleapis.com/css2?family=...`. Set it in the GUI by pasting the embed code from fonts.google.com (Get font > Get embed code); weights offered = weights in that link |
 | fontFile | string (optional) | file name inside `assets/fonts/` when `fontSource` is `local` |
 | fontWeight | number | 100..900 |
-| fontSizePct | number | font size as % of video height (resolution independent) |
+| fontSizePct | number | font size as % of the video's SHORTER side (same look on 16:9 and 9:16) |
 | lineHeight | number | CSS line-height |
 | textTransform | `none`, `uppercase`, `lowercase` | |
 | color | hex | text color |
-| stroke | {enabled, color, widthPx} | text outline (px at 1080p, scaled) |
+| stroke | {enabled, color, widthPx} | text outline (px at 1080p shorter side, scaled) |
 | shadow | {enabled, color, blurPx, offsetYPx} | text shadow |
-| background | {enabled, color, opacity 0..1, paddingXPct, paddingYPct, radiusPx} | box behind text; paddingXPct = % of video width, paddingYPct = % of video height |
+| background | {enabled, color, opacity 0..1, paddingXPct, paddingYPct, radiusPx} | box behind text; paddingXPct = % of video width, paddingYPct = % of the shorter side |
 | position | {anchor `bottom` or `top`, marginPct, maxWidthPct, align} | placement |
 | maxLines | number | translator splits cues so no cue exceeds this |
 

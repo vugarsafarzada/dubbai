@@ -276,6 +276,7 @@ async function renderJob(id) {
           h('div', {}, h('b', {}, 'Target language'), `${langName(k.targetLanguage)} (${k.targetLanguage})`),
           h('div', {}, h('b', {}, 'Dubbing type'), { subtitle: 'Subtitle', voiceover: 'VoiceOver', both: 'Both' }[k.dubbingType] || '-'),
           h('div', {}, h('b', {}, 'Jargons'), k.useJargons ? k.jargonGroup : 'no'),
+          h('div', {}, h('b', {}, 'On-screen text'), k.translateOnScreenText ? 'translate' : 'keep'),
           k.castingMode ? h('div', {}, h('b', {}, 'Casting'), k.castingMode) : null,
           k.subtitleStyle ? h('div', {}, h('b', {}, 'Subtitle style'), style?.name || k.subtitleStyle) : null));
       return;
@@ -284,6 +285,7 @@ async function renderJob(id) {
       targetLanguage: k.targetLanguage || state.lastTargetLanguage || '',
       dubbingType: k.dubbingType || '', useJargons: !!k.useJargons, jargonGroup: k.jargonGroup || '',
       castingMode: k.castingMode || 'auto', subtitleStyle: k.subtitleStyle || styles.defaultStyle || '',
+      translateOnScreenText: !!k.translateOnScreenText,
     };
     const langSel = h('select', {}, h('option', { value: '' }, 'Choose...'), LANGUAGES.map(([c, n]) => h('option', { value: c, selected: c === f.targetLanguage }, `${n} (${c})`)));
     const seg = (opts, val, onPick) => {
@@ -323,6 +325,7 @@ async function renderJob(id) {
       }
     };
     const jargonSeg = seg([['no', 'No'], ['yes', 'Yes']], f.useJargons ? 'yes' : 'no', (v) => { f.useJargons = v === 'yes'; drawDeps(); });
+    const onscreenSeg = seg([['no', 'No'], ['yes', 'Yes']], f.translateOnScreenText ? 'yes' : 'no', (v) => { f.translateOnScreenText = v === 'yes'; });
     langSel.onchange = () => { f.targetLanguage = langSel.value; f.jargonGroup = ''; drawDeps(); };
     const typeSeg = seg([['subtitle', 'Subtitle'], ['voiceover', 'VoiceOver'], ['both', 'Both']], f.dubbingType, (v) => { f.dubbingType = v; drawDeps(); });
     const saveBtn = h('button', { class: 'btn btn-accent', 'data-icon': 'save' }, 'Save kickoff');
@@ -345,6 +348,8 @@ async function renderJob(id) {
         h('label', { class: 'field' }, h('span', {}, 'Target language'), langSel),
         h('div', { class: 'field' }, h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Dubbing type'), typeSeg),
         h('div', { class: 'field' }, h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Use jargons'), jargonSeg, jargonWrap),
+        h('div', { class: 'field' }, h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Translate on-screen text'), onscreenSeg,
+          h('span', { class: 'small muted' }, 'Titles and captions in the video (not the speech subtitles) are blurred and replaced with the translation. Watermarks and scene text stay.')),
         castWrap, styleWrap),
       warn,
       h('div', { class: 'row', style: { marginTop: '14px' } }, saveBtn, h('span', { class: 'muted small' }, 'Saved with dubbai.mjs kickoff, then the kickoff stage is marked done.')));

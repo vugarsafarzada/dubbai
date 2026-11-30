@@ -13,7 +13,8 @@ intake -> kickoff -> ┬ audio_separation ┐
                      ├ transcription ───┼-> diarization -> translation ┬-> casting -> tts -> mix ┬-> render -> review
                      └ subtitle_region ─┘                               └───────────────────────┘
 ```
-(`subtitle_region` only for subtitle/both; `casting`, `tts`, `mix` only for voiceover/both.)
+(`subtitle_region` only for subtitle/both; `casting`, `tts`, `mix` only for voiceover/both; `onscreen_text` only when
+kickoff `translateOnScreenText` is true.)
 
 ## 1. intake (media-engineer)
 - Link: `tools/bin/download.sh "<url>"` prints the downloaded path inside `input/`.
@@ -50,6 +51,15 @@ intake -> kickoff -> ┬ audio_separation ┐
   only while they are visible.
 - Look at 2 to 3 frames in `subtitles/frames/` to confirm the band contains every old subtitle line (one and two line
   cues), and draw 2 track boxes on frames (ffmpeg drawbox) to confirm they fit the words.
+
+## 6b. onscreen_text (visual-analyst + translator, only if kickoff `translateOnScreenText` is true)
+- `py tools/pipeline/detect_onscreen_text.py J` -> `onscreen/onscreen_text.json`: overlay texts (titles, captions,
+  labels) with time range, box, lines, align, color, `kind` and a default `translate` flag. Speech subtitles are
+  excluded (they are handled by `burned_in_track.json`); watermarks/handles and scene text default to `translate: false`.
+- visual-analyst: look at 1 frame per `translate: true` item (ffmpeg drawbox) and fix wrong flags or boxes; log it.
+- translator: write `onscreen/onscreen_text.<lang>.json` = the same items plus `target` (short, fits the box; keep the
+  line count; same tone; no em dash). Items with `translate: false` keep `target: ""`.
+- The render blurs each translated item's box only while it is visible and draws `target` fitted into that box.
 
 ## 7. translation (translator)
 - Input: `transcript/segments.json`, `transcript/speakers.json`, kickoff, jargon group file (only if `useJargons`).

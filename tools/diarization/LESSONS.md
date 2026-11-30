@@ -21,3 +21,4 @@ Format: `YYYY-MM-DD: symptom -> cause -> fix`
   of the same gender and age are much closer; when in doubt pass `--num-speakers`.
 - 2026-11-30: `tools/cache/speechbrain/spkrec-ecapa-voxceleb/*` are absolute symlinks into the HF cache -> moving the
   repo breaks them -> delete `tools/cache/speechbrain` after a move, the next run recreates the links.
+- 2026-11-30: auto speaker count merged 2 similar-pitch speakers in short 12 s clip (intraSim 0.555) -> short clips have too little speech for clustering -> pass --num-speakers N when dialogue obviously has more people.

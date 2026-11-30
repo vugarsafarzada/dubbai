@@ -103,21 +103,23 @@ let pickerFontsLoaded = false;
 
 // ---------- preview renderer (shared contract with Remotion: sizes relative to video height, px values at 1080p) ----------
 export function renderPreview(frame, s, { text, burned, blurPx = 28 }) {
-  const W = frame.clientWidth; const H = W * 9 / 16; const k = H / 1080;
+  // Same base as the render: sizes are relative to the video's SHORTER side (so a style looks the same on 16:9 and 9:16)
+  const W = frame.clientWidth; const H = frame.classList.contains('portrait') ? W * 16 / 9 : W * 9 / 16;
+  const B = Math.min(W, H); const k = B / 1080;
   frame.querySelectorAll('.burned, .blurzone, .sub-pos').forEach((e) => e.remove());
   if (burned) {
     // Same rule as the render: the blur follows the old caption itself (its own box padded ~1.2% of height), never a
     // wide static zone and never an opaque cover box. The blur element sits inside the caption wrapper, so CSS sizes it
     // to the text at any preview width.
-    const pad = 0.012 * H;
+    const pad = 0.012 * B;
     frame.append(h('div', { class: 'burned', style: {
       left: `${BURNED.x * W}px`, top: `${BURNED.y * H}px`, width: `${BURNED.w * W}px`, height: `${BURNED.h * H}px`,
-      fontSize: `${H * 0.045}px`, WebkitTextStroke: `${Math.max(1, 5 * k)}px #000`,
+      fontSize: `${B * 0.045}px`, WebkitTextStroke: `${Math.max(1, 5 * k)}px #000`,
     } }, h('span', { class: 'burned-cap' }, 'Original burned-in subtitle text',
       h('span', { class: 'blurzone', style: { inset: `${-pad}px`, backdropFilter: `blur(${blurPx * k}px)`, WebkitBackdropFilter: `blur(${blurPx * k}px)` } }))));
   }
   const box = h('div', { class: 'sub-box', style: {
-    fontFamily: `"${s.fontFamily}", sans-serif`, fontWeight: String(s.fontWeight), fontSize: `${(s.fontSizePct / 100) * H}px`,
+    fontFamily: `"${s.fontFamily}", sans-serif`, fontWeight: String(s.fontWeight), fontSize: `${(s.fontSizePct / 100) * B}px`,
     lineHeight: String(s.lineHeight), textTransform: s.textTransform, color: s.color, textAlign: s.position.align,
   } }, text);
   if (s.stroke.enabled && s.stroke.widthPx > 0) {
@@ -127,7 +129,7 @@ export function renderPreview(frame, s, { text, burned, blurPx = 28 }) {
   if (s.shadow.enabled) box.style.textShadow = `0 ${s.shadow.offsetYPx * k}px ${s.shadow.blurPx * k}px ${s.shadow.color}`;
   if (s.background.enabled) {
     box.style.background = hexToRgba(s.background.color, s.background.opacity);
-    box.style.padding = `${(s.background.paddingYPct / 100) * H}px ${(s.background.paddingXPct / 100) * W}px`;
+    box.style.padding = `${(s.background.paddingYPct / 100) * B}px ${(s.background.paddingXPct / 100) * W}px`;
     box.style.borderRadius = `${s.background.radiusPx * k}px`;
   }
   const justify = { left: 'flex-start', right: 'flex-end', center: 'center' }[s.position.align] || 'center';
@@ -144,8 +146,8 @@ export function renderPreview(frame, s, { text, burned, blurPx = 28 }) {
   }
   frame.append(pos);
   // line count check
-  const lh = parseFloat(getComputedStyle(box).lineHeight) || (s.fontSizePct / 100) * H * s.lineHeight;
-  const padY = s.background.enabled ? 2 * (s.background.paddingYPct / 100) * H : 0;
+  const lh = parseFloat(getComputedStyle(box).lineHeight) || (s.fontSizePct / 100) * B * s.lineHeight;
+  const padY = s.background.enabled ? 2 * (s.background.paddingYPct / 100) * B : 0;
   return Math.max(1, Math.round((box.getBoundingClientRect().height - padY) / lh));
 }
 
@@ -160,7 +162,7 @@ export async function renderStylesPage(main) {
   const editor = h('div', { class: 'stack' });
   main.append(
     h('div', { class: 'page-head' },
-      h('div', {}, h('h1', {}, 'Subtitle styles'), h('div', { class: 'sub' }, 'Saved to assets/subtitle-styles/<id>.json. Sizes are relative to the video, px values are at 1080p.')),
+      h('div', {}, h('h1', {}, 'Subtitle styles'), h('div', { class: 'sub' }, 'Saved to assets/subtitle-styles/<id>.json. Sizes are relative to the video\'s shorter side (same look on 16:9 and 9:16), px values are at 1080p.')),
       h('button', { class: 'btn btn-accent', onclick: () => startNew(TEMPLATE), 'data-icon': 'plus' }, 'New style')),
     editor);
 
@@ -187,6 +189,7 @@ export async function renderStylesPage(main) {
 
   // ----- editor -----
   const frame = h('div', { class: 'frame' }, h('div', { class: 'scene-h' }), h('div', { class: 'scene-a' }), h('div', { class: 'scene-b' }), h('div', { class: 'label' }, '16:9 preview'));
+  let portrait = false;
   const lineInfo = h('span', { class: 'muted small' });
   const dirtyInfo = h('span', { class: 'muted small' });
   let resizeObs = null;
@@ -306,6 +309,10 @@ export async function renderStylesPage(main) {
     const txt = h('input', { type: 'text', value: previewText, class: 'grow' });
     txt.addEventListener('input', () => { previewText = txt.value; redraw(); });
     const burnedCb = h('input', { type: 'checkbox', checked: showBurned });
+    const aspectSeg = h('div', { class: 'seg' }, ['16:9', '9:16'].map((a) => h('button', {
+      type: 'button', class: (a === '9:16') === portrait ? 'on' : '',
+      onclick: () => { portrait = a === '9:16'; frame.classList.toggle('portrait', portrait); frame.querySelector('.label').textContent = `${a} preview`; aspectSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.textContent === a)); redraw(); },
+    }, a)));
     burnedCb.addEventListener('change', () => { showBurned = burnedCb.checked; redraw(); });
 
     const saveBtn = h('button', { class: 'btn btn-accent', onclick: save, 'data-icon': 'save' }, 'Save');
@@ -316,17 +323,17 @@ export async function renderStylesPage(main) {
     editor.replaceChildren(
       h('div', { class: 'preview-wrap stack' },
         frame,
-        h('div', { class: 'row' }, txt, h('label', { class: 'check' }, burnedCb, 'Show burned-in subtitle (blurred)')),
+        h('div', { class: 'row' }, txt, h('label', { class: 'check' }, burnedCb, 'Show burned-in subtitle (blurred)'), aspectSeg),
         h('div', { class: 'row between' }, h('div', { class: 'row' }, lineInfo), h('div', { class: 'row' }, dirtyInfo, cancelBtn, delBtn, dupBtn, saveBtn))),
       h('div', { class: 'card stack' },
         h('div', { class: 'form-grid' }, idField, text('Name', 'name'), text('Description', 'description')),
         group('Font', null, ...fontPicker(),
-          num('Size (% of video height)', 'fontSizePct', { min: 1, max: 15, step: 0.1, range: true }),
+          num('Size (% of shorter side)', 'fontSizePct', { min: 1, max: 15, step: 0.1, range: true }),
           num('Line height', 'lineHeight', { min: 0.8, max: 2.5, step: 0.05 }),
           choice('Text transform', 'textTransform', [['none', 'none'], ['uppercase', 'UPPERCASE'], ['lowercase', 'lowercase']]),
           color('Text color', 'color'),
           num('Max lines', 'maxLines', { min: 1, max: 4, step: 1 })),
-        group('Stroke (outline)', 'stroke.enabled', color('Color', 'stroke.color'), num('Width (px at 1080p)', 'stroke.widthPx', { min: 0, max: 20, step: 0.5, range: true })),
+        group('Stroke (outline)', 'stroke.enabled', color('Color', 'stroke.color'), num('Width (px at 1080p short side)', 'stroke.widthPx', { min: 0, max: 20, step: 0.5, range: true })),
         group('Shadow', 'shadow.enabled', color('Color', 'shadow.color'), num('Blur (px)', 'shadow.blurPx', { min: 0, max: 40, step: 1, range: true }), num('Offset Y (px)', 'shadow.offsetYPx', { min: -20, max: 20, step: 1 })),
         group('Background box', 'background.enabled', color('Color', 'background.color'),
           num('Opacity', 'background.opacity', { min: 0, max: 1, step: 0.01, range: true }),

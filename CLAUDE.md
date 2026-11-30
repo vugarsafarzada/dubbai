@@ -66,8 +66,11 @@ Owner's original spec (Azerbaijani): `docs/SPEC_ORIGINAL.md`. Contract for files
 4. **Casting mode** (VoiceOver/Both only): `auto` (chef/voice-director decides) or `manual` (we list the speakers found,
    the owner says which cast voice each one gets).
 5. **Subtitle style** (Subtitle/Both only): list `assets/subtitle-styles/*.json` (name + description), default from settings.
+6. **Translate on-screen text?** yes/no (every dubbing type). Yes: titles, captions and labels shown in the video (not
+   the speech subtitles) are blurred and replaced with their translation at the same place and time. Watermarks,
+   handles and scene text (packaging, signs) are kept.
 
-Save: `node tools/bin/dubbai.mjs kickoff <JOB_ID> '{"targetLanguage":"az","dubbingType":"both","useJargons":true,"jargonGroup":"az/baku-street","castingMode":"auto","subtitleStyle":"clean-box"}'`
+Save: `node tools/bin/dubbai.mjs kickoff <JOB_ID> '{"targetLanguage":"az","dubbingType":"both","useJargons":true,"jargonGroup":"az/baku-street","castingMode":"auto","subtitleStyle":"clean-box","translateOnScreenText":false}'`
 then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
 
 ## 4. Quality rules by type
@@ -80,6 +83,11 @@ then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
   Never one wide static blur for the whole video, never an opaque or tinted cover box (owner rules: both look bad).
   Strength `burnedInBlurPx` in `assets/settings.json`. The new subtitles sit centered on the caption band, drawn with
   the chosen style on top. The old text must be unreadable at every frame. Every style works with blur.
+- Sizes: style `fontSizePct` and px values are relative to the video's SHORTER side, so a style looks the same on 16:9
+  and vertical 9:16 videos (check with the 9:16 toggle in the GUI style preview).
+- On-screen text (kickoff `translateOnScreenText`): `detect_onscreen_text.py` finds overlay texts, the visual-analyst
+  checks the `translate` flags, the translator fills `onscreen/onscreen_text.<lang>.json`, the render blurs each item
+  only while visible and draws the translation fitted into the same box.
 - Subtitle lines: max `style.maxLines` lines, about 42 characters per line, at least 1.0 s on screen,
   reading speed about 17 characters per second max. Split or condense cues to respect that.
 

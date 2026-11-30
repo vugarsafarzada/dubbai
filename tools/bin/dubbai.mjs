@@ -24,6 +24,7 @@ export const STAGES = [
   { key: 'diarization', title: 'Speaker diarization', weight: 10, applies: 'all', agent: 'transcriber' },
   { key: 'translation', title: 'Translation', weight: 15, applies: 'all', agent: 'translator' },
   { key: 'subtitle_region', title: 'Burned-in subtitle check', weight: 5, applies: 'subtitle', agent: 'visual-analyst' },
+  { key: 'onscreen_text', title: 'On-screen text', weight: 5, applies: 'onscreen', agent: 'visual-analyst' },
   { key: 'casting', title: 'Voice casting', weight: 5, applies: 'voiceover', agent: 'voice-director' },
   { key: 'tts', title: 'Voice generation', weight: 15, applies: 'voiceover', agent: 'voice-director' },
   { key: 'mix', title: 'Audio mix', weight: 5, applies: 'voiceover', agent: 'audio-engineer' },
@@ -131,7 +132,7 @@ const cmd = {
       source: { type: url ? 'url' : 'file', url },
       createdAt: now.toISOString(), updatedAt: now.toISOString(),
       status: 'kickoff',
-      kickoff: { targetLanguage: settings.lastTargetLanguage ?? null, dubbingType: null, useJargons: null, jargonGroup: null, castingMode: null, subtitleStyle: settings.defaultSubtitleStyle ?? null },
+      kickoff: { targetLanguage: settings.lastTargetLanguage ?? null, dubbingType: null, useJargons: null, jargonGroup: null, castingMode: null, subtitleStyle: settings.defaultSubtitleStyle ?? null, translateOnScreenText: null },
       stages: STAGES.map(({ applies, ...s }) => ({ ...s, applies, status: 'pending', startedAt: null, finishedAt: null, note: '' })),
       progress: { percent: 0, currentStage: 'intake', eta: null },
       agents: [],
@@ -203,10 +204,22 @@ const cmd = {
     if (t && !['subtitle', 'voiceover', 'both'].includes(t)) die(`bad dubbingType: ${t}`);
     if (t) {
       for (const s of j.stages) {
+        if (s.applies === 'onscreen') continue; // decided by translateOnScreenText below
         const applies = s.applies === 'all' || t === 'both' || s.applies === t;
         if (!applies) s.status = 'skipped';
         else if (s.status === 'skipped') s.status = 'pending';
       }
+    }
+    // on-screen text translation is its own yes/no question; jobs created before the stage existed get it added
+    if (j.kickoff.translateOnScreenText !== undefined && j.kickoff.translateOnScreenText !== null) {
+      let os = j.stages.find((s) => s.key === 'onscreen_text');
+      if (!os) {
+        const def = STAGES.find((s) => s.key === 'onscreen_text');
+        os = { ...def, status: 'pending', startedAt: null, finishedAt: null, note: '' };
+        j.stages.splice(j.stages.findIndex((s) => s.key === 'translation') + 1, 0, os);
+      }
+      if (j.kickoff.translateOnScreenText !== true) os.status = 'skipped';
+      else if (os.status === 'skipped') os.status = 'pending';
     }
     if (j.kickoff.targetLanguage) {
       const st = readSettings(); st.lastTargetLanguage = j.kickoff.targetLanguage; writeSettings(st);
