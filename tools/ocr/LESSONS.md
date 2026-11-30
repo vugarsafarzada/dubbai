@@ -18,3 +18,22 @@ Format: `YYYY-MM-DD: symptom -> cause -> fix`
   x=0.107 y=0.822 w=0.788 h=0.090 in 53 of 60 frames (the other 7 had no subtitle on screen), confidence 1.0.
 - 2026-11-30: detect_burned_subs failed on a real 19 s YouTube clip ("Could not open encoder before EOF" at 18.90 s) -> seeking to the last ~0.1 s of a file gives ffmpeg no decodable frame and one bad frame aborted the stage -> sample times are clamped to duration - 0.4 s, a failed frame is retried 0.5 s earlier, then skipped and logged.
 - 2026-11-30: word-by-word social captions (one word ~0.4 s) were partly lost at 5 fps with a 2-sample minimum: single-sample words would have stayed unblurred -> track at 10 fps, keep single-sample cues, bridge gaps < 0.5 s between cues (blur switches box instead of flickering off). Shopping short: 161 cues, blur off only in 3 real pauses.
+- 2026-11-30: detect_onscreen_text glued shelf packaging to overlay labels ("Simpers oby dry 5. Diaper") and stacked
+  ranking rows into one block -> Vision already returns whole lines, so same-row pieces were joined with too large a
+  gap (1.5x height), and list rows are only ~0.3 line heights apart -> join same-row boxes only at a word gap
+  (<= 0.6x height) and never stack a line that starts with a list marker (`2.`) onto another, or anything onto it.
+- 2026-11-30: one overlay label became 4 to 6 items (OCR reads the marker `1.` as `10`, `1o`, `lo`, `To`; the emoji
+  after a label as `e`) -> with a strong box overlap (IoU >= 0.6) accept a weaker text match, merge same-text
+  items at the same place up to 3 s apart, use the 5th/95th percentile union for the box.
+- 2026-11-30: static scene text (mirrored "BOTTLE" sign, "cruisers" on a pack) looked like a stable label -> overlays
+  are never cut off by the picture edge and read identically in most samples; edge contact (1.2% of width) or
+  < 60% same-text samples -> `scene`. 1-sample flashes of packaging -> `--min-overlay 1.0` s.
+- 2026-11-30: text color came out as the black outline/shadow for small colored labels on a busy background ->
+  overlay pixels are the ones that stay still between samples; cluster those into 2 and take the higher chroma
+  (a same-hue dark outline has lower absolute chroma than the fill; relative saturation picked the outline).
+- 2026-11-30: letterbox detection with the mean temporal std cut the bottom of a static-camera shot (ground rows
+  barely change) -> use the 90th percentile of the row (bars: 0 to 1.5 gray levels, static picture rows >= 5).
+- 2026-11-30: Vision reads a semi-transparent "@handle" watermark as "swiittyko" or a bullet plus "Wiittyko" (no @) -> the
+  watermark rule also takes small (< 3% height) long-lived text near a frame or picture corner.
+- 2026-11-30: ffmpeg `fps=N` output frame i shows the source frame at about (i + 0.4) / N (measured with showinfo
+  checksums at 30 fps -> 4 fps) -> sample time (i + 0.5) / N is right within one source frame.

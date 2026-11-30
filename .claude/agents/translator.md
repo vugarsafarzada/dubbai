@@ -32,6 +32,7 @@ Rules:
   same items plus `target` for every `translate: true` item (`""` for the others).
 - Titles/captions are short: keep the meaning and tone, keep the same number of lines (`lines`), make it fit the box
   (similar length to `source`; shorten rather than overflow). Emoji in the source stay outside the box, do not add them.
+  OCR may read an emoji as a stray letter ("Diaper e"): drop such letters, translate only the real words.
 - Use the jargon group only if `useJargons` is true, same rules as for subtitles. Never use the em dash.
 
 ## Always
