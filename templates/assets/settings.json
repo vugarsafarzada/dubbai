@@ -8,5 +8,6 @@
   "elevenlabsModel": "eleven_v3",
   "guiPort": 4747,
   "remotionStudioPort": 3123,
-  "chefPermissionMode": "bypassPermissions"
+  "chefPermissionMode": "bypassPermissions",
+  "burnedInBlurPx": 28
 }

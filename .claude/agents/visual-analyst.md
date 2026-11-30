@@ -11,7 +11,8 @@ You are the **visual-analyst** of DubbAI. You look at frames (Read the PNG files
 - `tools/bin/py tools/pipeline/detect_burned_subs.py <JOB_ID>` -> `subtitles/burned_in_region.json`.
 - Open 2 to 3 frames from `subtitles/frames/` and confirm the region covers every old subtitle line (one and two
   line cues). Widen the region if needed (log it).
-- If detected and the kickoff style has `canCoverBurnedIn: false`: tell the chef at once.
+- The render hides this region with a blur for the whole video (never an opaque cover box), so the region must contain
+  the old captions completely. Any subtitle style works.
 
 ## Speaker visuals (for the transcriber)
 - Frames at given times: `ffmpeg -ss <t> -i progress/<JOB_ID>/source/input.* -frames:v 1 progress/<JOB_ID>/tmp/<name>.png`.

@@ -1,7 +1,7 @@
 {
   "id": "outline-classic",
   "name": "Outline Classic",
-  "description": "TV style white text with black outline, no box. Cannot cover burned-in subtitles.",
+  "description": "TV style white text with black outline, no box.",
   "fontFamily": "Roboto",
   "fontSource": "google",
   "fontWeight": 600,
@@ -9,10 +9,30 @@
   "lineHeight": 1.2,
   "textTransform": "none",
   "color": "#ffffff",
-  "stroke": { "enabled": true, "color": "#000000", "widthPx": 4 },
-  "shadow": { "enabled": true, "color": "#000000", "blurPx": 6, "offsetYPx": 2 },
-  "background": { "enabled": false, "color": "#000000", "opacity": 0, "paddingXPct": 0, "paddingYPct": 0, "radiusPx": 0 },
-  "position": { "anchor": "bottom", "marginPct": 8, "maxWidthPct": 88, "align": "center" },
-  "maxLines": 2,
-  "canCoverBurnedIn": false
+  "stroke": {
+    "enabled": true,
+    "color": "#000000",
+    "widthPx": 4
+  },
+  "shadow": {
+    "enabled": true,
+    "color": "#000000",
+    "blurPx": 6,
+    "offsetYPx": 2
+  },
+  "background": {
+    "enabled": false,
+    "color": "#000000",
+    "opacity": 0,
+    "paddingXPct": 0,
+    "paddingYPct": 0,
+    "radiusPx": 0
+  },
+  "position": {
+    "anchor": "bottom",
+    "marginPct": 8,
+    "maxWidthPct": 88,
+    "align": "center"
+  },
+  "maxLines": 2
 }

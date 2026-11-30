@@ -45,8 +45,8 @@ intake -> kickoff -> ┬ audio_separation ┐
 
 ## 6. subtitle_region (visual-analyst, subtitle/both only, parallel with 3 to 5)
 - `py tools/pipeline/detect_burned_subs.py J` -> `subtitles/burned_in_region.json`.
-- Look at 2 to 3 frames in `subtitles/frames/` to confirm. If detected and the kickoff style has
-  `canCoverBurnedIn: false`: tell the chef immediately (owner must choose another style).
+- Look at 2 to 3 frames in `subtitles/frames/` to confirm the region contains every old subtitle line (one and two
+  line cues). Widen it if needed. The render blurs this region for the whole video.
 
 ## 7. translation (translator)
 - Input: `transcript/segments.json`, `transcript/speakers.json`, kickoff, jargon group file (only if `useJargons`).
@@ -79,9 +79,10 @@ intake -> kickoff -> ┬ audio_separation ┐
 
 ## 11. render (remotion-engineer)
 - `node tools/remotion/scripts/build-props.mjs J` -> `render/props.json` (+ media symlinks in `render/public/`).
-  Exit code 3 = burned-in subs cannot be covered by the chosen style: chef asks the owner for another style.
+  A detected burned-in region becomes `blurRegion` (blurred for the whole video, any style works).
 - `node tools/remotion/scripts/render.mjs J --notes "<notes>"` -> `output/J/vN.mp4` (registered as version).
-- QA: extract 3 frames during cues and look at them (text, letters like ə ş ğ ı, cover box), check audio streams.
+- QA: extract 3 frames during cues and look at them (text, letters like ə ş ğ ı, blur hides the old captions also
+  in gaps between cues: OCR a gap frame, no old text must be readable), check audio streams.
 
 ## 12. review (chef)
 - Give the owner the path, ask for feedback (in Azerbaijani). Changes -> back to the right stage -> new version.

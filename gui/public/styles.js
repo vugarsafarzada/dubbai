@@ -13,7 +13,7 @@ const TEMPLATE = {
   shadow: { enabled: false, color: '#000000', blurPx: 0, offsetYPx: 0 },
   background: { enabled: true, color: '#252422', opacity: 1, paddingXPct: 1.6, paddingYPct: 0.8, radiusPx: 10 },
   position: { anchor: 'bottom', marginPct: 7, maxWidthPct: 86, align: 'center' },
-  maxLines: 2, canCoverBurnedIn: true,
+  maxLines: 2,
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -22,7 +22,6 @@ function normalize(s) {
   for (const k of ['stroke', 'shadow', 'background', 'position']) out[k] = { ...TEMPLATE[k], ...(s[k] || {}) };
   return out;
 }
-const canCover = (s) => !!(s.background?.enabled && Number(s.background.opacity) >= 0.95);
 const getPath = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
 function setPath(o, p, v) { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => (a[k] ??= {}), o)[last] = v; }
 
@@ -71,10 +70,9 @@ function loadPickerFonts(google) {
 }
 
 // ---------- preview renderer (shared contract with Remotion: sizes relative to video height, px values at 1080p) ----------
-export function renderPreview(frame, s, { text, burned }) {
+export function renderPreview(frame, s, { text, burned, blurPx = 28 }) {
   const W = frame.clientWidth; const H = W * 9 / 16; const k = H / 1080;
-  frame.querySelectorAll('.burned, .cover, .sub-pos, .warnlabel').forEach((e) => e.remove());
-  const cover = canCover(s);
+  frame.querySelectorAll('.burned, .blurzone, .sub-pos').forEach((e) => e.remove());
   if (burned) {
     frame.append(h('div', { class: 'burned', style: {
       left: `${BURNED.x * W}px`, top: `${BURNED.y * H}px`, width: `${BURNED.w * W}px`, height: `${BURNED.h * H}px`,
@@ -97,11 +95,12 @@ export function renderPreview(frame, s, { text, burned }) {
   }
   const justify = { left: 'flex-start', right: 'flex-end', center: 'center' }[s.position.align] || 'center';
   let pos;
-  if (burned && cover) {
-    // Cover the detected region (padded 2% each side) for the whole video, center the new text inside the region.
-    frame.append(h('div', { class: 'cover', style: {
+  if (burned) {
+    // Same rule as the render: blur the detected region (padded 2% each side) for the whole video, never an opaque
+    // cover box; the new subtitle is centered on the region and drawn with its own style on top.
+    frame.append(h('div', { class: 'blurzone', style: {
       left: `${(BURNED.x - 0.02) * W}px`, top: `${(BURNED.y - 0.02) * H}px`, width: `${(BURNED.w + 0.04) * W}px`, height: `${(BURNED.h + 0.04) * H}px`,
-      background: hexToRgba(s.background.color, s.background.opacity), borderRadius: `${s.background.radiusPx * k}px`,
+      backdropFilter: `blur(${blurPx * k}px)`, WebkitBackdropFilter: `blur(${blurPx * k}px)`,
     } }));
     pos = h('div', { class: 'sub-pos', style: {
       left: `${BURNED.x * W}px`, top: `${BURNED.y * H}px`, width: `${BURNED.w * W}px`, height: `${BURNED.h * H}px`, alignItems: 'center', justifyContent: 'center',
@@ -112,9 +111,6 @@ export function renderPreview(frame, s, { text, burned }) {
     pos = h('div', { class: 'sub-pos', style: st }, box);
   }
   frame.append(pos);
-  if (burned && !cover) {
-    frame.append(h('div', { class: 'warnlabel badge', style: { position: 'absolute', top: '8px', right: '10px' } }, 'Cannot cover burned-in'));
-  }
   // line count check
   const lh = parseFloat(getComputedStyle(box).lineHeight) || (s.fontSizePct / 100) * H * s.lineHeight;
   const padY = s.background.enabled ? 2 * (s.background.paddingYPct / 100) * H : 0;
@@ -128,6 +124,7 @@ export async function renderStylesPage(main) {
   loadPickerFonts(fonts.google);
   let cur = null; let isNew = false; let dirty = false;
   let previewText = DEFAULT_TEXT; let showBurned = false;
+  const blurPx = Number((await api('GET', '/api/settings').catch(() => ({}))).burnedInBlurPx) || 28;
 
   const editor = h('div', { class: 'stack' });
   main.append(
@@ -160,19 +157,15 @@ export async function renderStylesPage(main) {
   // ----- editor -----
   const frame = h('div', { class: 'frame' }, h('div', { class: 'scene-h' }), h('div', { class: 'scene-a' }), h('div', { class: 'scene-b' }), h('div', { class: 'label' }, '16:9 preview'));
   const lineInfo = h('span', { class: 'muted small' });
-  const coverInfo = h('span');
   const dirtyInfo = h('span', { class: 'muted small' });
   let resizeObs = null;
   const redraw = () => {
     if (!cur) return;
-    cur.canCoverBurnedIn = canCover(cur);
+    delete cur.canCoverBurnedIn;
     ensureFont(cur, redraw);
-    const lines = renderPreview(frame, cur, { text: previewText, burned: showBurned });
+    const lines = renderPreview(frame, cur, { text: previewText, burned: showBurned, blurPx });
     lineInfo.textContent = `Sample text uses ${lines} line${lines > 1 ? 's' : ''} (max ${cur.maxLines}).`;
     lineInfo.style.color = lines > cur.maxLines ? 'var(--accent)' : '';
-    coverInfo.replaceChildren(cur.canCoverBurnedIn
-      ? h('span', { class: 'tag ok' }, 'canCoverBurnedIn: true')
-      : h('span', { class: 'tag' }, 'canCoverBurnedIn: false (needs background on and opacity >= 0.95)'));
     dirtyInfo.textContent = dirty ? 'unsaved changes' : 'saved';
     dirtyInfo.style.color = dirty ? 'var(--accent)' : '';
   };
@@ -258,8 +251,8 @@ export async function renderStylesPage(main) {
     editor.replaceChildren(
       h('div', { class: 'preview-wrap stack' },
         frame,
-        h('div', { class: 'row' }, txt, h('label', { class: 'check' }, burnedCb, 'Show burned-in subtitle')),
-        h('div', { class: 'row between' }, h('div', { class: 'row' }, coverInfo, lineInfo), h('div', { class: 'row' }, dirtyInfo, cancelBtn, delBtn, dupBtn, saveBtn))),
+        h('div', { class: 'row' }, txt, h('label', { class: 'check' }, burnedCb, 'Show burned-in subtitle (blurred)')),
+        h('div', { class: 'row between' }, h('div', { class: 'row' }, lineInfo), h('div', { class: 'row' }, dirtyInfo, cancelBtn, delBtn, dupBtn, saveBtn))),
       h('div', { class: 'card stack' },
         h('div', { class: 'form-grid' }, idField, text('Name', 'name'), text('Description', 'description')),
         group('Font', null, ...fontPicker(),
@@ -272,7 +265,7 @@ export async function renderStylesPage(main) {
         group('Stroke (outline)', 'stroke.enabled', color('Color', 'stroke.color'), num('Width (px at 1080p)', 'stroke.widthPx', { min: 0, max: 20, step: 0.5, range: true })),
         group('Shadow', 'shadow.enabled', color('Color', 'shadow.color'), num('Blur (px)', 'shadow.blurPx', { min: 0, max: 40, step: 1, range: true }), num('Offset Y (px)', 'shadow.offsetYPx', { min: -20, max: 20, step: 1 })),
         group('Background box', 'background.enabled', color('Color', 'background.color'),
-          num('Opacity (>= 0.95 covers burned-in)', 'background.opacity', { min: 0, max: 1, step: 0.01, range: true }),
+          num('Opacity', 'background.opacity', { min: 0, max: 1, step: 0.01, range: true }),
           num('Padding X (% of width)', 'background.paddingXPct', { min: 0, max: 10, step: 0.1 }),
           num('Padding Y (% of height)', 'background.paddingYPct', { min: 0, max: 10, step: 0.1 }),
           num('Corner radius (px)', 'background.radiusPx', { min: 0, max: 60, step: 1 })),

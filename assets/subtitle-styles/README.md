@@ -20,14 +20,13 @@ The Remotion composition `DubbedVideo` renders them (see `tools/remotion/README.
 | background | {enabled, color, opacity 0..1, paddingXPct, paddingYPct, radiusPx} | box behind text; paddingXPct = % of video width, paddingYPct = % of video height |
 | position | {anchor `bottom` or `top`, marginPct, maxWidthPct, align} | placement |
 | maxLines | number | translator splits cues so no cue exceeds this |
-| canCoverBurnedIn | boolean | true only if background.enabled and opacity >= 0.95 |
 
-## Covering burned-in subtitles (rule)
+## Hiding burned-in subtitles (rule)
 
 If `progress/<JOB_ID>/subtitles/burned_in_region.json` has `detected: true`:
 
-1. The chosen style MUST have `canCoverBurnedIn: true`. If not, the chef stops and tells the user:
-   "This video already has subtitles. Style X cannot hide them, choose a style with a solid box (clean-box, bold-accent) or edit this one."
-2. Remotion draws a cover box with the style background color over the detected region (padded by 2% each side),
-   for the WHOLE video duration, and the new subtitle text is centered inside that region.
-   The old text must never be visible, not even between cues.
+1. Remotion blurs the detected region (padded about 2% each side, soft edges) for the WHOLE video duration.
+   Strength: `burnedInBlurPx` in `assets/settings.json` (px at 1080p height). The old text must be unreadable at every
+   frame, also between cues.
+2. The new subtitle is centered on that region and drawn with the chosen style on top of the blur.
+3. Never hide old subtitles with an opaque or tinted cover box (owner rule, it looks bad). Every style works with blur.

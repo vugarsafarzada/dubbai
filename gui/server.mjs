@@ -210,10 +210,6 @@ function listStyles() {
   return fs.readdirSync(P.styles).filter((f) => f.endsWith('.json')).sort()
     .map((f) => readJSON(path.join(P.styles, f))).filter(Boolean);
 }
-function deriveCover(style) {
-  const b = style.background || {};
-  return !!(b.enabled && Number(b.opacity) >= 0.95);
-}
 function listLocalFonts() {
   try { return fs.readdirSync(P.fonts).filter((f) => FONT_EXT.test(f)).sort(); } catch { return []; }
 }
@@ -623,10 +619,10 @@ route('PUT', '/api/styles/([^/]+)', async (req, res, [rawId]) => {
   if (s.fontSource === 'local') {
     if (!s.fontFile || !listLocalFonts().includes(s.fontFile)) throw bad('choose a local font file from assets/fonts/');
   } else { s.fontSource = 'google'; delete s.fontFile; }
-  s.canCoverBurnedIn = deriveCover(s);
+  delete s.canCoverBurnedIn; // obsolete: burned-in subtitles are blurred, every style works
   // keep the documented key order
   const order = ['id', 'name', 'description', 'fontFamily', 'fontSource', 'fontFile', 'fontWeight', 'fontSizePct', 'lineHeight', 'textTransform',
-    'color', 'stroke', 'shadow', 'background', 'position', 'maxLines', 'canCoverBurnedIn'];
+    'color', 'stroke', 'shadow', 'background', 'position', 'maxLines'];
   const out = {};
   for (const k of order) if (s[k] !== undefined) out[k] = s[k];
   for (const k of Object.keys(s)) if (!(k in out)) out[k] = s[k];

@@ -34,12 +34,12 @@ async function refreshStyleNav() {
   const items = styles.map((st) => h('a', {
     class: `subnav-item${onStyles && !styleNavState.unsaved && styleNavState.activeId === st.id ? ' active' : ''}`,
     href: `#/styles/${encodeURIComponent(st.id)}`,
-    title: `${st.id}  ·  ${st.canCoverBurnedIn ? 'covers burned-in subtitles' : 'cannot cover burned-in subtitles'}  ·  ${st.fontFamily}`,
+    title: `${st.id}  ·  ${st.fontFamily}`,
     onclick: (e) => {
       // already on the styles page: let it switch in place (keeps the unsaved-changes check)
       if (window.dubbaiStyles && location.hash.startsWith('#/styles')) { e.preventDefault(); window.dubbaiStyles.select(st.id); }
     },
-  }, h('span', { class: 'nm' }, st.name || st.id), st.canCoverBurnedIn ? null : h('span', { class: 'subnav-note' }, 'no cover')));
+  }, h('span', { class: 'nm' }, st.name || st.id)));
   if (onStyles && styleNavState.unsaved) items.unshift(h('span', { class: 'subnav-item active' }, h('span', { class: 'nm' }, styleNavState.unsaved), h('span', { class: 'subnav-note' }, 'unsaved')));
   styleNavEl.replaceChildren(...items);
 }
@@ -314,12 +314,12 @@ async function renderJob(id) {
         h('span', { class: 'small' }, f.castingMode === 'manual' ? 'The chef lists the speakers and asks you who voices whom.' : 'The chef assigns voices from the cast.'));
       styleWrap.classList.toggle('hidden', !subs);
       const styleSel = h('select', { onchange: (e) => { f.subtitleStyle = e.target.value; drawDeps(); } },
-        styles.styles.map((s) => h('option', { value: s.id, selected: s.id === f.subtitleStyle }, `${s.name}${s.canCoverBurnedIn ? '  (covers burned-in)' : ''}`)));
+        styles.styles.map((s) => h('option', { value: s.id, selected: s.id === f.subtitleStyle }, s.name)));
       styleWrap.replaceChildren(h('span', {}, 'Subtitle style'), styleSel, h('a', { class: 'small', href: '#/styles' }, 'Edit styles'));
       warn.replaceChildren();
       const st = styles.styles.find((s) => s.id === f.subtitleStyle);
-      if (subs && state.burnedIn?.detected && st && !st.canCoverBurnedIn) {
-        warn.append(h('div', { class: 'notice' }, `This video already has burned-in subtitles. Style "${st.name}" cannot hide them, choose a style with a solid box.`));
+      if (subs && state.burnedIn?.detected && st) {
+        warn.append(h('div', { class: 'notice plain' }, 'This video already has burned-in subtitles. They are blurred in the render and the new subtitles are placed on top.'));
       }
     };
     const jargonSeg = seg([['no', 'No'], ['yes', 'Yes']], f.useJargons ? 'yes' : 'no', (v) => { f.useJargons = v === 'yes'; drawDeps(); });
