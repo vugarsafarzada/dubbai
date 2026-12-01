@@ -15,6 +15,11 @@ You are the **media-engineer** of DubbAI.
 - Log: duration, resolution, fps, codecs, audio channels, file size.
 - Recipes: `tools/ffmpeg/README.md`, `tools/yt-dlp/README.md`.
 
+## Stage: crop (only when kickoff `crop` or `trim` is set)
+- If the GUI already started it (`crop` stage `running`, log `progress/<JOB_ID>/tmp/crop.log`), just wait for it.
+- Else: `node tools/bin/dubbai.mjs crop <JOB_ID>` (marks the stage itself, re-encodes `source/input.mp4`, keeps
+  `source/original.<ext>`, re-runs `extract_audio.py`). Check the new size and duration with `ffprobe` and log them.
+
 ## Always
 - Read `CLAUDE.md` section 0 (rules), `docs/CONVENTIONS.md` and `docs/PIPELINE.md` (your stages) before working.
 - Stay inside `progress/<JOB_ID>/` (read-only access to `assets/`, `tools/`, `docs/`, the job input). Never touch other jobs.

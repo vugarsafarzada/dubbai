@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const P = {
@@ -20,6 +20,7 @@ const P = {
 export const STAGES = [
   { key: 'intake', title: 'Intake', weight: 5, applies: 'all', agent: 'media-engineer' },
   { key: 'kickoff', title: 'Kickoff', weight: 5, applies: 'all', agent: 'chef' },
+  { key: 'crop', title: 'Crop / trim source', weight: 3, applies: 'crop', agent: 'media-engineer' },
   { key: 'audio_separation', title: 'Audio separation', weight: 10, applies: 'all', agent: 'audio-engineer' },
   { key: 'transcription', title: 'Transcription', weight: 10, applies: 'all', agent: 'transcriber' },
   { key: 'diarization', title: 'Speaker diarization', weight: 10, applies: 'all', agent: 'transcriber' },
@@ -124,6 +125,44 @@ function readSettings() {
 }
 function writeSettings(s) { fs.writeFileSync(P.settings, JSON.stringify(s, null, 2) + '\n'); }
 
+// ---------- crop / trim ----------
+// kickoff.crop = { x, y, w, h } as fractions (0..1) of the DISPLAYED frame (rotation applied), or null.
+// kickoff.trim = { start, end } in seconds of the original (end null = until the end), or null.
+function normCrop(c) {
+  if (c === null || c === undefined || c === false) return null;
+  const v = ['x', 'y', 'w', 'h'].map((key) => Number(c[key]));
+  if (v.some((n) => !Number.isFinite(n))) die(`bad kickoff.crop: ${JSON.stringify(c)}`);
+  let [x, y, w, h] = v.map((n) => Math.round(n * 10000) / 10000);
+  x = Math.min(Math.max(x, 0), 1); y = Math.min(Math.max(y, 0), 1);
+  w = Math.min(w, 1 - x); h = Math.min(h, 1 - y);
+  if (w < 0.05 || h < 0.05) die('kickoff.crop is too small (min 5% of the frame each way)');
+  if (x === 0 && y === 0 && w >= 0.9999 && h >= 0.9999) return null; // whole frame = no crop
+  return { x, y, w, h };
+}
+function normTrim(t) {
+  if (t === null || t === undefined || t === false) return null;
+  const start = Math.max(0, Math.round(Number(t.start || 0) * 1000) / 1000);
+  const end = t.end === null || t.end === undefined || t.end === '' ? null : Math.round(Number(t.end) * 1000) / 1000;
+  if (!Number.isFinite(start) || (end !== null && !Number.isFinite(end))) die(`bad kickoff.trim: ${JSON.stringify(t)}`);
+  if (end !== null && end - start < 1) die('kickoff.trim: end must be at least 1 s after start');
+  if (start === 0 && end === null) return null;
+  return { start, end };
+}
+const cropKey = (o) => JSON.stringify({ crop: o.crop ?? null, trim: o.trim ?? null });
+const cropAppliedFile = (id) => path.join(jobDir(id), 'source', 'crop_applied.json');
+function readCropApplied(id) {
+  try { return JSON.parse(fs.readFileSync(cropAppliedFile(id), 'utf8')); } catch { return null; }
+}
+function displaySize(file) {
+  const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file], { encoding: 'utf8' }));
+  const vs = probe.streams.find((s) => s.codec_type === 'video' && !s.disposition?.attached_pic);
+  if (!vs) die(`no video stream in ${file}`);
+  let w = Number(vs.width), h = Number(vs.height);
+  const rot = Number(vs.side_data_list?.find((d) => d.rotation !== undefined)?.rotation ?? vs.tags?.rotate ?? 0);
+  if (Math.abs(rot) % 180 === 90) [w, h] = [h, w];
+  return { w, h, duration: Number(probe.format?.duration ?? vs.duration) };
+}
+
 // ---------- commands ----------
 const cmd = {
   help() {
@@ -135,6 +174,7 @@ const cmd = {
   stage <job> <stageKey> <status> [note]             set stage status (${STAGE_STATUS.join('|')})
   set-status <job> <status>                          set job status (${JOB_STATUS.join('|')})
   kickoff <job> <json>                               merge kickoff answers, skip non-applicable stages
+  crop <job>                                         apply kickoff.crop / kickoff.trim to the source (source/input.mp4)
   agent <job> <name> <status> [task] [model]         upsert agent activity (active|idle|done|failed)
   msg <job> <from> <to> <text>                       agent to agent message (agents/messages.jsonl)
   eta <job> <text>                                   set human readable ETA
@@ -172,7 +212,7 @@ const cmd = {
       source: { type: url ? 'url' : 'file', url },
       createdAt: now.toISOString(), updatedAt: now.toISOString(),
       status: 'kickoff',
-      kickoff: { targetLanguage: settings.lastTargetLanguage ?? null, dubbingType: null, useJargons: null, jargonGroup: null, castingMode: null, subtitleStyle: settings.defaultSubtitleStyle ?? null, translateOnScreenText: null, keepOriginalVoices: null },
+      kickoff: { targetLanguage: settings.lastTargetLanguage ?? null, dubbingType: null, useJargons: null, jargonGroup: null, castingMode: null, subtitleStyle: settings.defaultSubtitleStyle ?? null, translateOnScreenText: null, keepOriginalVoices: null, crop: null, trim: null },
       stages: STAGES.map(({ applies, ...s }) => ({ ...s, applies, status: 'pending', startedAt: null, finishedAt: null, note: '' })),
       progress: { percent: 0, currentStage: 'intake', eta: null },
       agents: [],
@@ -245,7 +285,7 @@ const cmd = {
     if (t && !['subtitle', 'voiceover', 'both'].includes(t)) die(`bad dubbingType: ${t}`);
     if (t) {
       for (const s of j.stages) {
-        if (s.applies === 'onscreen') continue; // decided by translateOnScreenText below
+        if (s.applies === 'onscreen' || s.applies === 'crop') continue; // decided by their own answers below
         const applies = s.applies === 'all' || t === 'both' || s.applies === t;
         if (!applies) s.status = 'skipped';
         else if (s.status === 'skipped') s.status = 'pending';
@@ -262,14 +302,105 @@ const cmd = {
       if (j.kickoff.translateOnScreenText !== true) os.status = 'skipped';
       else if (os.status === 'skipped') os.status = 'pending';
     }
+    // crop / trim of the source: its own stage, pending whenever the wanted crop differs from the applied one
+    j.kickoff.crop = normCrop(j.kickoff.crop);
+    j.kickoff.trim = normTrim(j.kickoff.trim);
+    let cs = j.stages.find((s) => s.key === 'crop');
+    if (!cs) {
+      const def = STAGES.find((s) => s.key === 'crop');
+      cs = { ...def, status: 'pending', startedAt: null, finishedAt: null, note: '' };
+      j.stages.splice(j.stages.findIndex((s) => s.key === 'kickoff') + 1, 0, cs);
+    }
+    if (cs.status !== 'running') {
+      const want = !!(j.kickoff.crop || j.kickoff.trim);
+      if (cropKey(j.kickoff) !== cropKey(readCropApplied(id) ?? {})) { cs.status = 'pending'; cs.finishedAt = null; }
+      else if (!want) cs.status = 'skipped';
+    }
     if (j.kickoff.targetLanguage) {
       const st = readSettings(); st.lastTargetLanguage = j.kickoff.targetLanguage;
       // the whole answer set is the default for the next job's kickoff (GUI form and the chef's questions)
-      if (j.kickoff.dubbingType) st.lastKickoff = { ...j.kickoff };
+      if (j.kickoff.dubbingType) { const { crop: _c, trim: _t, ...rest } = j.kickoff; st.lastKickoff = rest; } // crop/trim belong to one video
       writeSettings(st);
     }
     writeJob(j);
     log(id, 'chef', `Kickoff updated: ${JSON.stringify(j.kickoff)}`);
+  },
+
+  // Applies kickoff.crop / kickoff.trim. The untouched original stays as source/original.<ext> (the symlink into
+  // input/); the pipeline reads source/input.*, which becomes the cropped/trimmed source/input.mp4 (or the original
+  // symlink again when crop and trim are both off). Then probe.json and the working audio are extracted again.
+  crop(id) {
+    if (!id) die('usage: crop <job>');
+    let j = readJob(id);
+    refuseIfDone(j, 'crop');
+    const want = { crop: normCrop(j.kickoff.crop), trim: normTrim(j.kickoff.trim) };
+    const dir = path.join(jobDir(id), 'source');
+    const setStage = (status, note = '') => {
+      j = readJob(id);
+      let s = j.stages.find((x) => x.key === 'crop');
+      if (!s) { s = { ...STAGES.find((x) => x.key === 'crop'), status: 'pending', startedAt: null, finishedAt: null, note: '' }; j.stages.splice(j.stages.findIndex((x) => x.key === 'kickoff') + 1, 0, s); }
+      s.status = status;
+      if (status === 'running') { s.startedAt = new Date().toISOString(); s.finishedAt = null; }
+      else s.finishedAt = new Date().toISOString();
+      if (note) s.note = noDash(note);
+      writeJob(j);
+      log(id, 'media-engineer', `Stage crop -> ${status}${note ? `: ${note}` : ''}`);
+    };
+    const fail = (msg) => { setStage('failed', msg); die(msg); };
+
+    let orig = fs.readdirSync(dir).find((f) => /^original(\.[^.]+)?$/.test(f));
+    if (!orig) {
+      const inp = fs.readdirSync(dir).find((f) => /^input(\.[^.]+)?$/.test(f));
+      if (!inp) die(`no source/input.* in progress/${id}/source`);
+      if (!fs.lstatSync(path.join(dir, inp)).isSymbolicLink()) die(`source/${inp} is not the input symlink; refusing to move it`);
+      orig = `original${path.extname(inp)}`;
+      fs.renameSync(path.join(dir, inp), path.join(dir, orig)); // relative symlink, same folder: still valid
+    }
+    const origPath = path.join(dir, orig);
+    if (!fs.existsSync(origPath)) die(`source/${orig} is broken (input file moved or deleted?)`);
+    if (fs.statSync(origPath).isDirectory()) die('source is a folder; crop needs one video file');
+    setStage('running', want.crop || want.trim ? 'cropping / trimming the source' : 'restoring the original source');
+    for (const f of fs.readdirSync(dir)) if (/^input(\.[^.]+)?$/.test(f) || /^\.input-crop.*\.mp4$/.test(f)) fs.rmSync(path.join(dir, f), { force: true });
+
+    let note;
+    if (!want.crop && !want.trim) {
+      fs.symlinkSync(fs.readlinkSync(origPath), path.join(dir, `input${path.extname(orig)}`));
+      note = 'no crop or trim: source/input is the original again';
+    } else {
+      const d = displaySize(origPath);
+      const even = (n) => Math.floor(n / 2) * 2; // h264 + yuv420p need even sizes and offsets
+      let box = null;
+      if (want.crop) {
+        const cw = Math.max(2, even(want.crop.w * d.w)), ch = Math.max(2, even(want.crop.h * d.h));
+        box = { w: cw, h: ch, x: Math.max(0, Math.min(even(want.crop.x * d.w), d.w - cw)), y: Math.max(0, Math.min(even(want.crop.y * d.h), d.h - ch)) };
+      }
+      if (want.trim && want.trim.start >= d.duration) fail(`trim start ${want.trim.start}s is after the end of the video (${d.duration.toFixed(1)}s)`);
+      const tmp = path.join(dir, `.input-crop-${process.pid}.mp4`);
+      const args = ['-nostdin', '-hide_banner', '-loglevel', 'error', '-stats', '-y'];
+      if (want.trim?.start) args.push('-ss', String(want.trim.start));
+      args.push('-i', origPath);
+      if (want.trim?.end !== null && want.trim?.end !== undefined) args.push('-t', String(Math.round((want.trim.end - want.trim.start) * 1000) / 1000));
+      args.push('-map', '0:v:0', '-map', '0:a?');
+      if (box) args.push('-vf', `crop=${box.w}:${box.h}:${box.x}:${box.y}`);
+      args.push('-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart', tmp);
+      log(id, 'media-engineer', `ffmpeg crop/trim: ${box ? `crop ${box.w}x${box.h} at ${box.x},${box.y} of ${d.w}x${d.h}` : 'no crop'}${want.trim ? `, trim ${want.trim.start}s to ${want.trim.end ?? 'end'}` : ''}`);
+      const r = spawnSync('ffmpeg', args, { stdio: ['ignore', 'inherit', 'inherit'] });
+      if (r.status !== 0 || !fs.existsSync(tmp)) { fs.rmSync(tmp, { force: true }); fail(`ffmpeg crop/trim failed (exit ${r.status})`); }
+      fs.renameSync(tmp, path.join(dir, 'input.mp4'));
+      note = `${box ? `crop ${box.w}x${box.h} at ${box.x},${box.y} (of ${d.w}x${d.h})` : 'full frame'}${want.trim ? `, trim ${want.trim.start}s to ${want.trim.end ?? 'end'}s` : ''} -> source/input.mp4`;
+      want.pixels = box;
+    }
+    // probe.json and the working audio must describe the new source
+    const ex = spawnSync(path.join(ROOT, 'tools', 'bin', 'py'), [path.join(ROOT, 'tools', 'pipeline', 'extract_audio.py'), id], { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'] });
+    if (ex.status !== 0) fail('extract_audio.py failed after crop/trim');
+    fs.writeFileSync(cropAppliedFile(id), JSON.stringify({ ...want, appliedAt: new Date().toISOString() }, null, 2) + '\n');
+    setStage(want.crop || want.trim ? 'done' : 'skipped', note);
+    // kickoff changed while ffmpeg was running: the stage is due again
+    const now = readJob(id);
+    if (cropKey({ crop: normCrop(now.kickoff.crop), trim: normTrim(now.kickoff.trim) }) !== cropKey(want)) setStage('pending', 'kickoff crop/trim changed while cropping, run crop again');
+    const later = readJob(id).stages.filter((s) => !['intake', 'kickoff', 'crop'].includes(s.key) && s.status === 'done').map((s) => s.key);
+    if (later.length) log(id, 'media-engineer', `WARNING: the source changed after these stages already ran, re-run them: ${later.join(', ')}`);
+    console.log(note);
   },
 
   agent(id, name, status, task = '', model = '') {

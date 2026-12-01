@@ -38,7 +38,8 @@ DubbAI/
 ```
 job.json                 Machine state (schema below). Single source of truth for GUI and resume.
 PROGRESS_LOG.md          Human readable log. Every decision, step, user agreement.
-source/                  input.<ext> (symlink to input/...), probe.json (ffprobe output)
+source/                  input.<ext> (symlink to input/...), probe.json (ffprobe output); with crop/trim:
+                         input.mp4 (cropped copy), original.<ext> (symlink to input/...), crop_applied.json
 audio/                   original.wav, vocals.wav, ambient.wav (demucs), dub_mix.wav (optional)
 transcript/              whisper.raw.json, segments.json, speakers.json
 translation/             translation.<lang>.json
@@ -86,7 +87,9 @@ every file produced. A fresh session must be able to resume from this log plus `
     "castingMode": null,
     "subtitleStyle": null,
     "translateOnScreenText": null,
-    "keepOriginalVoices": null
+    "keepOriginalVoices": null,
+    "crop": null,
+    "trim": null
   },
   "stages": [
     { "key": "intake", "title": "Intake", "weight": 5, "status": "done",
@@ -110,6 +113,12 @@ every file produced. A fresh session must be able to resume from this log plus `
 - `kickoff.keepOriginalVoices`: `true | false` (voiceover/both, null for subtitle); true = original speakers stay
   quietly under the dub (ducked), false = left out of the mix (ambient + dub only). Missing/null in a voice job = true
   (behavior of jobs from before the question existed)
+- `kickoff.crop`: `{x, y, w, h}` fractions (0..1) of the displayed frame (rotation applied) or null (whole frame).
+  `kickoff.trim`: `{start, end}` seconds of the original (`end` null = to the end) or null. Both are per video: never
+  copied into `settings.lastKickoff`. When either is set, `dubbai.mjs crop` writes `source/input.mp4` (libx264 crf 16,
+  aac 320k, even pixel box), keeps the original symlink as `source/original.<ext>`, records `source/crop_applied.json`
+  and re-runs `extract_audio.py` (new `probe.json` and working audio). Both null again: `input.<ext>` is the original
+  symlink again.
 - `kickoff.jargonGroup`: `<lang>/<group>` like `az/baku-street`, null when `useJargons` is false
 - stage `status`: `pending | running | done | skipped | failed | waiting_user`
 - agent `status`: `active | idle | done | failed`
@@ -122,6 +131,7 @@ every file produced. A fresh session must be able to resume from this log plus `
 |---|---|---|---|
 | intake | 5 | all | media-engineer |
 | kickoff | 5 | all | chef |
+| crop | 3 | when kickoff.crop or kickoff.trim | media-engineer (`dubbai.mjs crop`, GUI runs it in the background) |
 | audio_separation | 10 | all | audio-engineer |
 | transcription | 10 | all | transcriber |
 | diarization | 10 | all | transcriber |

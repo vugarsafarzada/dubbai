@@ -152,6 +152,37 @@ async function renderNew() {
   // (b) URL
   const urlInput = h('input', { type: 'url', placeholder: 'https://www.youtube.com/watch?v=...', class: 'grow' });
   const dlLog = h('div', { class: 'dl-log hidden' });
+  // Preview as soon as a link is pasted or typed (yt-dlp metadata, nothing is downloaded yet)
+  const previewEl = h('div', { class: 'link-preview hidden' });
+  let previewSeq = 0; let previewTimer = null;
+  const fmtDur = (s) => { if (!s) return null; s = Math.round(s); const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60; return `${hh ? `${hh}:${String(mm).padStart(2, '0')}` : mm}:${String(ss).padStart(2, '0')}`; };
+  async function showPreview() {
+    const url = urlInput.value.trim();
+    const seq = ++previewSeq;
+    if (!/^https?:\/\/\S+\.\S+/i.test(url)) { previewEl.classList.add('hidden'); previewEl.replaceChildren(); return; }
+    previewEl.classList.remove('hidden');
+    previewEl.replaceChildren(h('div', { class: 'lp-media lp-loading' }, h('span', { class: 'muted small' }, 'Loading preview...')));
+    try {
+      const d = await api('GET', `/api/link-preview?url=${encodeURIComponent(url)}`);
+      if (seq !== previewSeq) return;
+      const thumb = d.thumbnail ? h('img', { src: d.thumbnail, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { class: 'muted small' }, 'No thumbnail');
+      let media;
+      if (d.embed) media = h('iframe', { src: d.embed, title: d.title || 'preview', allow: 'encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' });
+      else if (d.stream) {
+        media = h('video', { src: d.stream, poster: d.thumbnail || undefined, controls: true, preload: 'metadata', playsinline: true });
+        media.addEventListener('error', () => media.replaceWith(thumb), { once: true });
+      } else media = thumb;
+      const meta = [d.uploader, fmtDur(d.duration), d.width && d.height ? `${d.width}x${d.height}` : null, d.site].filter(Boolean).join('  ·  ');
+      previewEl.replaceChildren(h('div', { class: 'lp-media' }, media),
+        h('div', { class: 'lp-info' }, h('div', { class: 'lp-title', title: d.title || '' }, d.title || url), meta ? h('div', { class: 'muted small' }, meta) : null));
+    } catch (e) {
+      if (seq !== previewSeq) return;
+      previewEl.replaceChildren(h('div', { class: 'notice plain small' }, `No preview: ${e.message}`));
+    }
+  }
+  const schedulePreview = (ms) => { clearTimeout(previewTimer); previewTimer = setTimeout(showPreview, ms); };
+  urlInput.addEventListener('paste', () => schedulePreview(30));
+  urlInput.addEventListener('input', () => schedulePreview(600));
   const dlBtn = h('button', { class: 'btn btn-accent', 'data-icon': 'download' }, 'Download');
   dlBtn.onclick = async () => {
     const url = urlInput.value.trim();
@@ -183,11 +214,137 @@ async function renderNew() {
       h('div', { class: 'card stack' }, h('h2', {}, 'Upload a file'), drop, fileInput, upProgress),
       h('div', { class: 'card stack' }, h('h2', {}, 'Download from a URL'),
         h('div', { class: 'muted small' }, 'yt-dlp downloads the best quality into input/ as mp4.'),
-        h('div', { class: 'row' }, urlInput, dlBtn), dlLog),
+        h('div', { class: 'row' }, urlInput, dlBtn), previewEl, dlLog),
       h('div', { class: 'card stack' }, h('h2', {}, 'Use a file already in input/'), listEl)));
 }
 
 // ---------- job view ----------
+// ---------- crop / trim editor (kickoff) ----------
+// f.crop = { x, y, w, h } fractions of the displayed frame or null (whole frame); f.trim = { start, end } seconds or null.
+const fmtSec = (s) => { if (!Number.isFinite(s)) return '-'; const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; };
+function cropTrimEditor(src, f) {
+  const MIN = 0.05;
+  const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+  let c = f.crop ? { ...f.crop } : { x: 0, y: 0, w: 1, h: 1 };
+  let vw = 0, vh = 0, dur = 0, ratio = null; // ratio = locked pixel aspect (w/h) or null (free)
+  const video = h('video', { src, preload: 'metadata', playsinline: true, muted: true });
+  const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((k) => h('div', { class: `crop-h crop-h-${k}`, 'data-h': k }));
+  const box = h('div', { class: 'crop-box' }, handles);
+  const stage = h('div', { class: 'crop-stage' }, video, box);
+  const readout = h('span', { class: 'small muted' });
+  const err = h('div');
+
+  const commit = () => {
+    const full = c.x < 0.001 && c.y < 0.001 && c.w > 0.999 && c.h > 0.999;
+    const r4 = (n) => Math.round(n * 10000) / 10000;
+    f.crop = full ? null : { x: r4(c.x), y: r4(c.y), w: r4(c.w), h: r4(c.h) };
+  };
+  const draw = () => {
+    Object.assign(box.style, { left: `${c.x * 100}%`, top: `${c.y * 100}%`, width: `${c.w * 100}%`, height: `${c.h * 100}%` });
+    for (const el of handles) el.classList.toggle('hidden', !!ratio && el.dataset.h.length === 1);
+    if (vw) {
+      const pw = Math.floor((c.w * vw) / 2) * 2, ph = Math.floor((c.h * vh) / 2) * 2;
+      readout.textContent = f.crop ? `Crop ${pw} x ${ph} px at ${Math.round(c.x * vw)}, ${Math.round(c.y * vh)} (original ${vw} x ${vh})` : `Whole frame ${vw} x ${vh} (no crop)`;
+    }
+  };
+  const fitRatio = (r) => { // largest centered box with pixel aspect r
+    const rf = (r * vh) / vw; let w = 1, hh = 1 / rf;
+    if (hh > 1) { hh = 1; w = rf; }
+    c = { x: (1 - w) / 2, y: (1 - hh) / 2, w, h: hh };
+  };
+
+  let drag = null;
+  box.addEventListener('pointerdown', (e) => {
+    drag = { k: e.target.dataset.h || 'move', sx: e.clientX, sy: e.clientY, c0: { ...c }, rect: stage.getBoundingClientRect() };
+    box.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = (e.clientX - drag.sx) / drag.rect.width, dy = (e.clientY - drag.sy) / drag.rect.height;
+    const { k, c0 } = drag;
+    if (k === 'move') c = { ...c0, x: clamp(c0.x + dx, 0, 1 - c0.w), y: clamp(c0.y + dy, 0, 1 - c0.h) };
+    else {
+      let l = c0.x, t = c0.y, r = c0.x + c0.w, b = c0.y + c0.h;
+      if (k.includes('w')) l = clamp(l + dx, 0, r - MIN);
+      if (k.includes('e')) r = clamp(r + dx, l + MIN, 1);
+      if (k.includes('n')) t = clamp(t + dy, 0, b - MIN);
+      if (k.includes('s')) b = clamp(b + dy, t + MIN, 1);
+      if (ratio && k.length === 2) {
+        const rf = (ratio * vh) / vw;
+        let w = r - l, hh = b - t;
+        if (w / rf > hh) hh = w / rf; else w = hh * rf;
+        const s = Math.min(1, (k.includes('w') ? r : 1 - l) / w, (k.includes('n') ? b : 1 - t) / hh);
+        w *= s; hh *= s;
+        if (k.includes('w')) l = r - w; else r = l + w;
+        if (k.includes('n')) t = b - hh; else b = t + hh;
+      }
+      c = { x: l, y: t, w: r - l, h: b - t };
+    }
+    commit(); draw();
+  });
+  const endDrag = () => { drag = null; };
+  box.addEventListener('pointerup', endDrag);
+  box.addEventListener('pointercancel', endDrag);
+
+  const ratioOpts = [['free', 'Free'], ['9:16', '9:16'], ['16:9', '16:9'], ['1:1', '1:1'], ['4:5', '4:5']];
+  const ratioSeg = h('div', { class: 'seg' });
+  const drawRatio = (v) => ratioSeg.replaceChildren(...ratioOpts.map(([k, label]) => h('button', { type: 'button', class: v === k ? 'on' : '', onclick: () => {
+    if (!vw) return;
+    if (k === 'free') ratio = null; else { const [a, b] = k.split(':').map(Number); ratio = a / b; fitRatio(ratio); }
+    commit(); draw(); drawRatio(k);
+  } }, label)));
+  drawRatio('free');
+  const resetBtn = h('button', { type: 'button', class: 'btn btn-sm', 'data-icon': 'refresh', onclick: () => { ratio = null; c = { x: 0, y: 0, w: 1, h: 1 }; commit(); draw(); drawRatio('free'); } }, 'Whole frame');
+
+  // playback + trim
+  const playBtn = h('button', { type: 'button', class: 'btn btn-sm', 'data-icon': 'play' }, 'Play');
+  playBtn.onclick = () => (video.paused ? video.play() : video.pause());
+  video.addEventListener('play', () => { playBtn.textContent = 'Pause'; playBtn.dataset.icon = 'stop'; });
+  video.addEventListener('pause', () => { playBtn.textContent = 'Play'; playBtn.dataset.icon = 'play'; });
+  const seek = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: 0, class: 'grow' });
+  const timeLbl = h('span', { class: 'small mono' }, '0:00.0');
+  seek.oninput = () => { video.currentTime = Number(seek.value); };
+  video.addEventListener('timeupdate', () => { seek.value = String(video.currentTime); timeLbl.textContent = fmtSec(video.currentTime); });
+  const startIn = h('input', { type: 'number', min: 0, step: 0.1, value: f.trim?.start ?? 0, style: { width: '90px' } });
+  const endIn = h('input', { type: 'number', min: 0, step: 0.1, value: f.trim?.end ?? '', placeholder: 'end', style: { width: '90px' } });
+  const trimInfo = h('span', { class: 'small muted' });
+  const commitTrim = () => {
+    let s = Math.max(0, Number(startIn.value) || 0);
+    let e = endIn.value === '' ? dur : Number(endIn.value);
+    if (dur) { s = Math.min(s, dur); e = Math.min(Math.max(e, 0), dur); }
+    const full = s < 0.05 && (!dur || e >= dur - 0.05);
+    f.trim = full ? null : { start: Math.round(s * 1000) / 1000, end: !dur || e >= dur - 0.05 ? null : Math.round(e * 1000) / 1000 };
+    trimInfo.textContent = f.trim ? `Keep ${fmtSec(s)} to ${fmtSec(e)} (${(e - s).toFixed(1)} s of ${dur.toFixed(1)} s)` : `Whole video${dur ? ` (${dur.toFixed(1)} s)` : ''}`;
+  };
+  startIn.oninput = commitTrim; endIn.oninput = commitTrim;
+  const setStart = h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { startIn.value = video.currentTime.toFixed(1); commitTrim(); } }, 'Start = current time');
+  const setEnd = h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { endIn.value = video.currentTime.toFixed(1); commitTrim(); } }, 'End = current time');
+
+  video.addEventListener('loadedmetadata', () => {
+    vw = video.videoWidth; vh = video.videoHeight; dur = video.duration || 0;
+    fitStage();
+    seek.max = String(dur);
+    if (!endIn.value && f.trim?.end == null) endIn.placeholder = dur.toFixed(1);
+    commitTrim(); draw();
+  });
+  // explicit pixel size: the box percentages must map onto the picture exactly (no letterbox inside the stage)
+  const fitStage = () => {
+    if (!vw || !editor.isConnected) return;
+    const avail = editor.clientWidth || 600;
+    const w = Math.min(avail, (440 * vw) / vh);
+    Object.assign(stage.style, { width: `${Math.round(w)}px`, height: `${Math.round((w * vh) / vw)}px` });
+  };
+  video.addEventListener('error', () => err.replaceChildren(h('div', { class: 'notice plain small' }, 'The browser cannot play this file, so the preview is missing. Crop and trim still work: the box is in fractions of the frame.')), { once: true });
+  draw();
+  const editor = h('div', { class: 'crop-editor' }, stage, err,
+    h('div', { class: 'row' }, playBtn, seek, timeLbl),
+    h('div', { class: 'row wrap' }, h('span', { class: 'small muted' }, 'Crop'), ratioSeg, resetBtn, readout),
+    h('div', { class: 'row wrap' }, h('span', { class: 'small muted' }, 'Trim'), h('label', { class: 'row' }, h('span', { class: 'small' }, 'Start s'), startIn), setStart,
+      h('label', { class: 'row' }, h('span', { class: 'small' }, 'End s'), endIn), setEnd, trimInfo));
+  new ResizeObserver(fitStage).observe(editor);
+  return editor;
+}
+
 // ---------- delete job (confirm modal) ----------
 function confirmDeleteJob(job) {
   const outputs = h('input', { type: 'checkbox' });
@@ -298,6 +455,8 @@ async function renderJob(id) {
           h('div', {}, h('b', {}, 'Jargons'), k.useJargons ? k.jargonGroup : 'no'),
           h('div', {}, h('b', {}, 'On-screen text'), k.translateOnScreenText ? 'translate' : 'keep'),
           k.castingMode ? h('div', {}, h('b', {}, 'Casting'), k.castingMode) : null,
+          h('div', {}, h('b', {}, 'Crop / trim'), [k.crop ? `crop ${Math.round(k.crop.w * 100)}% x ${Math.round(k.crop.h * 100)}% of the frame` : null,
+            k.trim ? `trim ${fmtSec(k.trim.start)} to ${k.trim.end == null ? 'end' : fmtSec(k.trim.end)}` : null].filter(Boolean).join(', ') || 'no'),
           k.dubbingType && k.dubbingType !== 'subtitle' ? h('div', {}, h('b', {}, 'Original voices'), k.keepOriginalVoices === false ? 'off' : 'quietly in background') : null,
           k.subtitleStyle ? h('div', {}, h('b', {}, 'Subtitle style'), style?.name || k.subtitleStyle) : null));
       return;
@@ -315,7 +474,23 @@ async function renderJob(id) {
       subtitleStyle: (styles.styles.some((s) => s.id === lastStyle) ? lastStyle : null) || styles.defaultStyle || '',
       translateOnScreenText: !!pick('translateOnScreenText'),
       keepOriginalVoices: pick('keepOriginalVoices') !== false,
+      // crop / trim belong to this one video: never taken from the last job
+      crop: k.crop || null, trim: k.trim || null,
     };
+    const cropOn = h('input', { type: 'checkbox', checked: !!(f.crop || f.trim) });
+    const cropBody = h('div');
+    const drawCrop = () => {
+      cropBody.replaceChildren();
+      if (!cropOn.checked) { f.crop = null; f.trim = null; return; }
+      if (!state.sourceMedia) { cropBody.append(h('div', { class: 'notice plain small' }, 'The input is not a single video file, crop and trim are not available.')); return; }
+      cropBody.append(cropTrimEditor(state.sourceMedia, f));
+    };
+    cropOn.onchange = drawCrop;
+    drawCrop();
+    const cropField = h('div', { class: 'field crop-field' }, h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Crop / trim the video'),
+      h('label', { class: 'modal-check' }, cropOn, h('span', {}, 'Crop the frame (width and height) or cut the start and end')),
+      h('span', { class: 'small muted' }, 'Drag the box on the video. The cropped copy is made in the background after saving (stage "Crop / trim source"); the original file is never changed.'),
+      cropBody);
     const langSel = h('select', {}, h('option', { value: '' }, 'Choose...'), LANGUAGES.map(([c, n]) => h('option', { value: c, selected: c === f.targetLanguage }, `${n} (${c})`)));
     const seg = (opts, val, onPick) => {
       const el = h('div', { class: 'seg' });
@@ -385,7 +560,7 @@ async function renderJob(id) {
         h('div', { class: 'field' }, h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Use jargons'), jargonSeg, jargonWrap),
         h('div', { class: 'field' }, h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Translate on-screen text'), onscreenSeg,
           h('span', { class: 'small muted' }, 'Titles and captions in the video (not the speech subtitles) are blurred and replaced with the translation. Watermarks and scene text stay.')),
-        castWrap, origWrap, styleWrap),
+        castWrap, origWrap, styleWrap, cropField),
       warn,
       h('div', { class: 'row', style: { marginTop: '14px' } }, saveBtn, h('span', { class: 'muted small' }, 'Saved with dubbai.mjs kickoff, then the kickoff stage is marked done.')));
   }
@@ -405,14 +580,18 @@ async function renderJob(id) {
     updated.textContent = ago(job.updatedAt);
 
     // started: any pipeline stage after kickoff has begun (the job status can stay "kickoff" while agents work)
-    const started = job.stages.some((s) => s.key !== 'kickoff' && s.status && !['pending', 'skipped'].includes(s.status))
+    // (crop belongs to kickoff: a done crop stage does not mean the pipeline started)
+    const started = job.stages.some((s) => !['kickoff', 'crop'].includes(s.key) && s.status && !['pending', 'skipped'].includes(s.status))
       || state.outputs.length > 0 || state.hasProps;
     const chefBusy = chat.running || startRequested;
-    if (changed('banner', [job.status, job.kickoff, state.hasProps, job.stages.find((s) => s.key === 'kickoff')?.status, started, chefBusy]) || force) {
+    if (changed('banner', [job.status, job.kickoff, state.hasProps, job.stages.find((s) => s.key === 'kickoff')?.status, job.stages.find((s) => s.key === 'crop')?.status, started, chefBusy]) || force) {
       banner.replaceChildren();
       const kDone = job.stages.find((s) => s.key === 'kickoff')?.status === 'done';
       const canStart = (job.status === 'kickoff' && !started) || job.status === 'paused' || job.status === 'failed';
+      const cropStage = job.stages.find((s) => s.key === 'crop');
       if (!kDone) banner.append(h('div', { class: 'notice' }, 'Answer the kickoff questions below, then tell the chef to start.'));
+      else if (cropStage && ['pending', 'running'].includes(cropStage.status)) banner.append(h('div', { class: 'notice' }, 'Cropping / trimming the video in the background. The start button appears when it is done.'));
+      else if (cropStage?.status === 'failed') banner.append(h('div', { class: 'notice' }, `Crop / trim failed: ${cropStage.note || 'see PROGRESS_LOG.md'}. Edit the kickoff to try again, or ask the chef.`));
       else if (job.status === 'waiting_user') banner.append(h('div', { class: 'notice' }, 'The chef is waiting for your answer. Check the chat.'));
       else if (canStart && !chefBusy) {
         banner.append(h('div', { class: 'notice row between' }, h('span', {}, job.status === 'failed' ? 'This job failed. Ask the chef to look at the log and continue.' : 'Kickoff is done. Start or continue the pipeline with the chef.'),

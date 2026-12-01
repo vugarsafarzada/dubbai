@@ -15,7 +15,10 @@ The server binds to 127.0.0.1 only.
 
 - Sidebar: all jobs from `progress/*/job.json` with status and progress. Unfinished jobs have an orange edge and a "continue" tag.
 - New job: upload a video (saved to `input/`, never overwrites, adds `-2`, `-3`...), download a URL with `yt-dlp`, or pick a file
-  already in `input/`. The job is created with `node tools/bin/dubbai.mjs new <path> [--url <url>]`.
+  already in `input/`. A pasted link shows a preview right away (YouTube: embedded player; other sites: thumbnail or
+  direct stream, plus title, channel, duration, size) from `yt-dlp -J`, nothing is downloaded until "Download". The job is created with `node tools/bin/dubbai.mjs new <path> [--url <url>]`.
+- Kickoff crop / trim editor: the original video with a draggable crop box (Free, 9:16, 16:9, 1:1, 4:5) and start/end
+  inputs. After saving, the server runs `dubbai.mjs crop <id>` in the background (`progress/<id>/tmp/crop.log`).
 - Job view: kickoff form (saved with `dubbai.mjs kickoff` + `dubbai.mjs stage <id> kickoff done`), progress, ETA, stages, agents,
   live `PROGRESS_LOG.md`, agent dialog (`agents/messages.jsonl`), voice assignments, outputs with an inline player and
   "Approve as final" (`dubbai.mjs finalize`), "Open in Remotion" (Remotion Studio on `remotionStudioPort`).
@@ -40,6 +43,7 @@ The GUI never writes `job.json` itself; every job change goes through `tools/bin
 | GET | /api/inputs | files in `input/` |
 | POST | /api/upload (raw body, `X-Filename` header) | stream a file into `input/` |
 | POST | /api/download `{url}` | yt-dlp download, answers as an event stream |
+| GET | /api/link-preview?url= | yt-dlp metadata for the preview card (`title, uploader, duration, thumbnail, width, height, site, embed, stream`), cached 10 min |
 | GET | /api/chat?job=:id | chat history and running state |
 | POST | /api/chat `{jobId?, message}` | send to the chef, answers as an event stream (`start`, `text`, `tool`, `error`, `done`) |
 | POST | /api/chat/stop, /api/chat/reset | stop the running answer, forget the Claude session |

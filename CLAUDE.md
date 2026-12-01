@@ -90,8 +90,15 @@ Owner's original spec (Azerbaijani): `docs/SPEC_ORIGINAL.md`. Contract for files
 7. **Keep the original voices quietly in the background?** yes/no (VoiceOver/Both only; GUI: checkbox, default = last
    answer, else yes). Yes: the original speakers stay audible softly under the dub (ducked, section 4). No: they are
    left out of the mix completely (only ambient + dubbed voices). Owner rule 2026-12-01: asked per video, never assumed.
+8. **Crop or trim the video?** (every dubbing type, default no, never taken from the last job). Crop: a box of the frame
+   (width and height), `crop: {x, y, w, h}` as fractions 0..1 of the displayed frame. Trim: keep only a part,
+   `trim: {start, end}` in seconds (`end: null` = to the end). The GUI has a visual editor (drag the box, ratio
+   presets, start/end from the playhead). Saving kickoff makes the `crop` stage pending; run
+   `node tools/bin/dubbai.mjs crop <JOB_ID>` (the GUI starts it itself in the background) and wait until the `crop`
+   stage is `done` before ANY other stage: the pipeline then reads the cropped `source/input.mp4`, the original stays
+   untouched as `source/original.<ext>`.
 
-Save: `node tools/bin/dubbai.mjs kickoff <JOB_ID> '{"targetLanguage":"az","dubbingType":"both","useJargons":true,"jargonGroup":"az/baku-street","castingMode":"auto","subtitleStyle":"clean-box","translateOnScreenText":false,"keepOriginalVoices":true}'`
+Save: `node tools/bin/dubbai.mjs kickoff <JOB_ID> '{"targetLanguage":"az","dubbingType":"both","useJargons":true,"jargonGroup":"az/baku-street","castingMode":"auto","subtitleStyle":"clean-box","translateOnScreenText":false,"keepOriginalVoices":true,"crop":null,"trim":null}'`
 then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
 
 ## 4. Quality rules by type

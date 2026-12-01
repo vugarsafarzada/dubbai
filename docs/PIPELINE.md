@@ -9,11 +9,11 @@ On failure: `dubbai stage J <key> failed "<reason>"`, log the error, try the fix
 report to the chef. Waiting for the owner: `dubbai stage J <key> waiting_user "<question>"`.
 
 ```
-intake -> kickoff -> ┬ audio_separation ┐
-                     ├ transcription ───┼-> diarization -> translation ┬-> casting -> tts -> mix ┬-> render -> review
-                     └ subtitle_region ─┘                               └───────────────────────┘
+intake -> kickoff -> [crop] -> ┬ audio_separation ┐
+                               ├ transcription ───┼-> diarization -> translation ┬-> casting -> tts -> mix ┬-> render -> review
+                               └ subtitle_region ─┘                               └───────────────────────┘
 ```
-(`subtitle_region` only for subtitle/both; `casting`, `tts`, `mix` only for voiceover/both; `onscreen_text` only when
+(`crop` only when kickoff `crop` or `trim` is set; `subtitle_region` only for subtitle/both; `casting`, `tts`, `mix` only for voiceover/both; `onscreen_text` only when
 kickoff `translateOnScreenText` is true.)
 
 ## 1. intake (media-engineer)
@@ -26,6 +26,13 @@ kickoff `translateOnScreenText` is true.)
 - Questions in `CLAUDE.md` section 3. Save with `dubbai kickoff J '<json>'`, then `dubbai stage J kickoff done`.
 - Supervisor writes an ETA estimate: `dubbai eta J "about 25 min"` (rule of thumb: 1.5x video length for subtitle,
   3x for voiceover, plus owner wait time).
+
+## 2b. crop (media-engineer, only when kickoff `crop` or `trim` is set)
+- `dubbai crop J` -> cropped/trimmed `source/input.mp4`, original kept as `source/original.<ext>`, new `probe.json`
+  and working audio (`extract_audio.py` runs inside). The GUI starts it itself after saving the kickoff
+  (log: `progress/J/tmp/crop.log`); then only wait while the `crop` stage is `running`.
+- Every other stage waits for `crop` to be `done` (or `skipped`). Changed crop/trim after later stages ran: the
+  command logs which stages must be re-run.
 
 ## 3. audio_separation (audio-engineer)
 - `py tools/pipeline/separate.py J` -> `audio/vocals.wav`, `audio/ambient.wav` (demucs htdemucs).

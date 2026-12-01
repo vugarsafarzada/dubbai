@@ -202,6 +202,10 @@ function jobState(id) {
     remotion: remotionStatus(),
     lastTargetLanguage: readSettings().lastTargetLanguage ?? null,
     lastKickoff: readSettings().lastKickoff ?? null,
+    // the untouched original (crop/trim editor in the kickoff form); null when the input is a folder
+    sourceMedia: job.inputPath && fs.existsSync(path.join(ROOT, job.inputPath)) && fs.statSync(path.join(ROOT, job.inputPath)).isFile()
+      ? `/media/${job.inputPath.split('/').map(encodeURIComponent).join('/')}` : null,
+    cropRunning: crops.has(id),
   };
 }
 
@@ -241,6 +245,51 @@ function listInputs() {
 function sseStart(res) {
   res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   return (event, data) => { if (!res.writableEnded && !res.destroyed) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+}
+
+// ---------- crop / trim (kickoff.crop, kickoff.trim) ----------
+// `dubbai.mjs crop` re-encodes the source; it can take minutes, so it runs in the background. The crop stage shows
+// its state (running/done/failed); the chef waits for it before any other stage. Output: progress/<id>/tmp/crop.log
+const crops = new Map(); // job id -> child process
+function maybeStartCrop(id) {
+  if (crops.has(id)) return;
+  const st = readJob(id).stages.find((s) => s.key === 'crop');
+  if (st?.status !== 'pending') return;
+  const logFile = path.join(jobDir(id), 'tmp', 'crop.log');
+  fs.mkdirSync(path.dirname(logFile), { recursive: true });
+  const out = fs.openSync(logFile, 'w');
+  const proc = spawn(process.execPath, [P.cli, 'crop', id], { cwd: ROOT, stdio: ['ignore', out, out] });
+  crops.set(id, proc);
+  const done = () => { crops.delete(id); try { fs.closeSync(out); } catch { /* closed */ } try { maybeStartCrop(id); } catch { /* job gone */ } };
+  proc.on('close', done);
+  proc.on('error', done);
+}
+
+// ---------- link preview (yt-dlp metadata only, nothing is downloaded) ----------
+const previews = new Map(); // url -> { at, data }
+function linkPreview(url) {
+  const hit = previews.get(url);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return Promise.resolve(hit.data);
+  return new Promise((resolve, reject) => {
+    execFile('yt-dlp', ['-J', '--no-playlist', '--skip-download', '--no-warnings', url], { cwd: ROOT, timeout: 45_000, maxBuffer: 50_000_000 }, (err, stdout, stderr) => {
+      if (err) {
+        const msg = (String(stderr || '').split('\n').find((l) => /error/i.test(l)) || err.message).replace(/^ERROR:\s*/, '').trim();
+        return reject(new HttpError(422, msg.slice(0, 300) || 'no preview for this link'));
+      }
+      let d; try { d = JSON.parse(stdout); } catch { return reject(new HttpError(422, 'no preview for this link')); }
+      if (d._type === 'playlist') d = (d.entries || []).find(Boolean) || d;
+      const ytId = /youtube/i.test(d.extractor || '') && /^[\w-]{11}$/.test(d.id || '') ? d.id : null;
+      const data = {
+        title: d.title || null, uploader: d.uploader || d.channel || null, duration: Number(d.duration) || null,
+        thumbnail: d.thumbnail || (d.thumbnails || []).slice(-1)[0]?.url || null,
+        width: d.width || null, height: d.height || null, site: d.extractor_key || d.extractor || null,
+        url: d.webpage_url || url, embed: ytId ? `https://www.youtube-nocookie.com/embed/${ytId}` : null,
+        stream: !ytId && d.url && /^https:/.test(d.url) && /mp4|webm/i.test(d.ext || '') ? d.url : null,
+      };
+      previews.set(url, { at: Date.now(), data });
+      resolve(data);
+    });
+  });
 }
 
 // ---------- yt-dlp download ----------
@@ -477,13 +526,17 @@ async function handleRemotion(req, res) {
 }
 
 // ---------- static & media ----------
-async function serveFile(req, res, abs, { download = false } = {}) {
+async function serveFile(req, res, abs, { download = false, filename = null } = {}) {
   let st;
   try { st = await fsp.stat(abs); } catch { throw new HttpError(404, 'not found'); }
   if (!st.isFile()) throw new HttpError(404, 'not found');
   const type = MIME[path.extname(abs).toLowerCase()] || 'application/octet-stream';
   const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache', 'Last-Modified': st.mtime.toUTCString() };
-  if (download) headers['Content-Disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(abs))}`;
+  if (download) {
+    const name = filename || path.basename(abs);
+    const ascii = name.normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/["\\]/g, '').trim() || 'download';
+    headers['Content-Disposition'] = `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+  }
   const range = req.headers.range;
   if (range) {
     const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
@@ -504,12 +557,22 @@ async function serveFile(req, res, abs, { download = false } = {}) {
   return pipeline(fs.createReadStream(abs), res).catch(() => {});
 }
 
+// Rendered versions download as "<video name>_<version>.mp4" (output/<job>/v2.mp4 -> "My clip_v2.mp4", final -> "My clip_final.mp4")
+function outputDownloadName(rel) {
+  const parts = rel.split('/');
+  if (parts.length !== 3 || parts[0] !== 'output' || !/\.mp4$/i.test(parts[2])) return null;
+  let job = null;
+  try { job = readJob(parts[1]); } catch { return null; }
+  const base = String(job?.inputName || '').replace(/\.[^.]+$/, '').replace(/[\/\\:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return base ? `${base}_${parts[2].replace(/\.mp4$/i, '')}.mp4` : null;
+}
 const MEDIA_ROOTS = new Set(['output', 'progress', 'input', 'assets']);
 async function serveMedia(req, res, rel, query) {
   const first = rel.split('/')[0];
   if (!MEDIA_ROOTS.has(first)) throw new HttpError(403, 'not allowed');
   const abs = safeResolve(rel, ROOT);
-  return serveFile(req, res, abs, { download: query.get('download') === '1' });
+  const download = query.get('download') === '1';
+  return serveFile(req, res, abs, { download, filename: download ? outputDownloadName(rel) : null });
 }
 async function serveStatic(req, res, pathname) {
   const rel = pathname === '/' ? 'index.html' : pathname.slice(1);
@@ -561,9 +624,14 @@ route('POST', '/api/jobs/([^/]+)/kickoff', async (req, res, [rawId]) => {
   if (subs && (!SLUG_RE.test(subtitleStyle || '') || !fs.existsSync(path.join(P.styles, `${subtitleStyle}.json`)))) throw bad('choose a subtitle style');
   const translateOnScreenText = b.translateOnScreenText === true;
   const keepOriginalVoices = voice ? b.keepOriginalVoices !== false : null;
-  const kickoff = { targetLanguage: b.targetLanguage, dubbingType: b.dubbingType, useJargons, jargonGroup, castingMode, subtitleStyle, translateOnScreenText, keepOriginalVoices };
+  // crop / trim: normalized and validated by `dubbai.mjs kickoff` (errors come back as 500 with its message)
+  const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
+  const crop = b.crop && typeof b.crop === 'object' ? { x: num(b.crop.x), y: num(b.crop.y), w: num(b.crop.w), h: num(b.crop.h) } : null;
+  const trim = b.trim && typeof b.trim === 'object' ? { start: num(b.trim.start) ?? 0, end: num(b.trim.end) } : null;
+  const kickoff = { targetLanguage: b.targetLanguage, dubbingType: b.dubbingType, useJargons, jargonGroup, castingMode, subtitleStyle, translateOnScreenText, keepOriginalVoices, crop, trim };
   await runCli(['kickoff', id, JSON.stringify(kickoff)]);
   await runCli(['stage', id, 'kickoff', 'done']);
+  maybeStartCrop(id);
   json(res, jobState(id));
 });
 route('DELETE', '/api/jobs/([^/]+)', async (req, res, [rawId]) => {
@@ -614,6 +682,11 @@ route('POST', '/api/chat/reset', async (req, res) => {
 
 route('POST', '/api/upload', handleUpload);
 route('POST', '/api/download', handleDownload);
+route('GET', '/api/link-preview', async (req, res, _m, q) => {
+  const url = (q.get('url') || '').trim();
+  if (!/^https?:\/\/\S+$/i.test(url)) throw bad('enter a valid http(s) URL');
+  json(res, await linkPreview(url));
+});
 
 route('GET', '/api/styles', (req, res) => json(res, { styles: listStyles(), defaultStyle: readSettings().defaultSubtitleStyle || null }));
 route('PUT', '/api/styles/([^/]+)', async (req, res, [rawId]) => {

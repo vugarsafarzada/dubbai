@@ -375,3 +375,27 @@ legend label { display: inline-flex; gap: 6px; align-items: center; cursor: poin
 .badge.blur-pass, .badge.blur-dismissed { background: #2e7d4f; color: #fff; }
 .badge.blur-holes, .badge.blur-error { background: #c0392b; color: #fff; }
 .badge.blur-skipped { background: var(--muted); color: var(--bg); }
+
+/* link preview (new job, download from a URL) */
+.link-preview { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 10px; background: var(--bg); }
+.lp-media { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #2d3142; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.lp-media.lp-loading { background: var(--soft); }
+.lp-media img, .lp-media video, .lp-media iframe { width: 100%; height: 100%; object-fit: contain; border: 0; display: block; }
+.lp-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* crop / trim editor (kickoff) */
+.crop-field { grid-column: 1 / -1; }
+.crop-editor { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.crop-stage { position: relative; background: #2d3142; border-radius: 8px; overflow: hidden; touch-action: none; user-select: none; max-width: 100%; }
+.crop-stage video { width: 100%; height: 100%; display: block; position: relative; z-index: 0; }
+.crop-box { position: absolute; z-index: 1; outline: 2px solid var(--accent-fill); box-shadow: 0 0 0 9999px rgba(45, 49, 66, 0.55); cursor: move; }
+.crop-h { position: absolute; width: 16px; height: 16px; background: var(--accent-fill); border: 2px solid #ffffff; border-radius: 3px; }
+.crop-h-nw { left: 0; top: 0; cursor: nwse-resize; }
+.crop-h-ne { right: 0; top: 0; cursor: nesw-resize; }
+.crop-h-se { right: 0; bottom: 0; cursor: nwse-resize; }
+.crop-h-sw { left: 0; bottom: 0; cursor: nesw-resize; }
+.crop-h-n { left: calc(50% - 8px); top: 0; cursor: ns-resize; }
+.crop-h-s { left: calc(50% - 8px); bottom: 0; cursor: ns-resize; }
+.crop-h-e { right: 0; top: calc(50% - 8px); cursor: ew-resize; }
+.crop-h-w { left: 0; top: calc(50% - 8px); cursor: ew-resize; }
+.crop-editor input[type="range"] { accent-color: var(--accent-fill); }
