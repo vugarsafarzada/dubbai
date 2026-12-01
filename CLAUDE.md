@@ -90,7 +90,12 @@ Owner's original spec (Azerbaijani): `docs/SPEC_ORIGINAL.md`. Contract for files
 7. **Keep the original voices quietly in the background?** yes/no (VoiceOver/Both only; GUI: checkbox, default = last
    answer, else yes). Yes: the original speakers stay audible softly under the dub (ducked, section 4). No: they are
    left out of the mix completely (only ambient + dubbed voices). Owner rule 2026-12-01: asked per video, never assumed.
-8. **Crop or trim the video?** (every dubbing type, default no, never taken from the last job). Crop: a box of the frame
+8. **Speak with emotions?** yes/no (VoiceOver/Both only; GUI: checkbox, default = last answer, else yes). Yes: the
+   translator puts ElevenLabs v3 audio tags for emotion and delivery into every `tts` line (section 4) and the
+   voice-director sends them. No: NO intervention at all: `tts` is exactly the plain `target` text (no tags of any
+   kind, not even `[laughs]`), the voice is used with its own default settings, no emotion is added or tuned.
+   Owner rule 2026-12-02.
+9. **Crop or trim the video?** (every dubbing type, default no, never taken from the last job). Crop: a box of the frame
    (width and height), `crop: {x, y, w, h}` as fractions 0..1 of the displayed frame. Trim: keep only a part,
    `trim: {start, end}` in seconds (`end: null` = to the end). The GUI has a visual editor (drag the box, ratio
    presets, start/end from the playhead). Saving kickoff makes the `crop` stage pending; run
@@ -98,7 +103,7 @@ Owner's original spec (Azerbaijani): `docs/SPEC_ORIGINAL.md`. Contract for files
    stage is `done` before ANY other stage: the pipeline then reads the cropped `source/input.mp4`, the original stays
    untouched as `source/original.<ext>`.
 
-Save: `node tools/bin/dubbai.mjs kickoff <JOB_ID> '{"targetLanguage":"az","dubbingType":"both","useJargons":true,"jargonGroup":"az/baku-street","castingMode":"auto","subtitleStyle":"clean-box","translateOnScreenText":false,"keepOriginalVoices":true,"crop":null,"trim":null}'`
+Save: `node tools/bin/dubbai.mjs kickoff <JOB_ID> '{"targetLanguage":"az","dubbingType":"both","useJargons":true,"jargonGroup":"az/baku-street","castingMode":"auto","subtitleStyle":"clean-box","translateOnScreenText":false,"keepOriginalVoices":true,"speakingEmotions":true,"crop":null,"trim":null}'`
 then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
 
 ## 4. Quality rules by type
@@ -132,12 +137,13 @@ then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
   mode the voice-director chooses it from ElevenLabs via the MCP (rule 6), the owner is not asked.
   Write `voices/voice_assignments.json`, then `tools/bin/py tools/pipeline/assignments_to_xlsx.py <JOB_ID>`.
   In `manual` mode show the owner the speaker list (label, gender, age, sample times) and record exactly what they say.
-- **Emotions matter**: detect the emotion and delivery of every line (from words, punctuation, audio cues and frames)
+- **Emotions matter (only when kickoff `speakingEmotions` is `true`, or missing for older jobs)**: detect the emotion and delivery of every line (from words, punctuation, audio cues and frames)
   and put ElevenLabs v3 audio tags into the `tts` text (`[excited]`, `[angry]`, `[sad]`, `[whispers]`, `[sarcastic]`,
   `[curious]`, `[nervously]`, `[shouting]`, ...). Laughing while talking: use a delivery tag like `[amused]` or
   `[happily]`. With `keepOriginalVoices` on, the laugh sounds themselves come from the original track in the
   background (do not generate standalone `[laughs]` that duplicate a laugh the original already has). With it off,
   the original laughs are gone too, so a laugh the original has may be voiced with a `[laughs]` tag.
+  `speakingEmotions: false`: skip all of this. `tts` = `target` verbatim, no audio tags, voice default settings.
 - **Ambient sound is never removed**: the final mix = ambient (music, effects, room) at full level + original voices
   ducked (`originalVocalsDuckDb` under dubbed speech, `originalVocalsGapDb` between lines so reactions stay audible)
   + dubbed voices. Values live in `assets/settings.json`.

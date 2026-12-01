@@ -30,6 +30,9 @@ for an `ELEVENLABS_API_KEY`. If the MCP is not authorized, ask the owner to run 
 
 ## Emotion with audio tags (v3)
 
+Only when kickoff `speakingEmotions` is `true` (or missing). With `false` the `tts` text is plain `target`, no tags,
+voice default settings (owner rule 2026-12-02).
+
 Put tags in the `tts` text of each segment (translator writes them, voice-director adjusts):
 
 | need | tags |

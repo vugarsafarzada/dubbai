@@ -624,11 +624,12 @@ route('POST', '/api/jobs/([^/]+)/kickoff', async (req, res, [rawId]) => {
   if (subs && (!SLUG_RE.test(subtitleStyle || '') || !fs.existsSync(path.join(P.styles, `${subtitleStyle}.json`)))) throw bad('choose a subtitle style');
   const translateOnScreenText = b.translateOnScreenText === true;
   const keepOriginalVoices = voice ? b.keepOriginalVoices !== false : null;
+  const speakingEmotions = voice ? b.speakingEmotions !== false : null;
   // crop / trim: normalized and validated by `dubbai.mjs kickoff` (errors come back as 500 with its message)
   const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
   const crop = b.crop && typeof b.crop === 'object' ? { x: num(b.crop.x), y: num(b.crop.y), w: num(b.crop.w), h: num(b.crop.h) } : null;
   const trim = b.trim && typeof b.trim === 'object' ? { start: num(b.trim.start) ?? 0, end: num(b.trim.end) } : null;
-  const kickoff = { targetLanguage: b.targetLanguage, dubbingType: b.dubbingType, useJargons, jargonGroup, castingMode, subtitleStyle, translateOnScreenText, keepOriginalVoices, crop, trim };
+  const kickoff = { targetLanguage: b.targetLanguage, dubbingType: b.dubbingType, useJargons, jargonGroup, castingMode, subtitleStyle, translateOnScreenText, keepOriginalVoices, speakingEmotions, crop, trim };
   await runCli(['kickoff', id, JSON.stringify(kickoff)]);
   await runCli(['stage', id, 'kickoff', 'done']);
   maybeStartCrop(id);

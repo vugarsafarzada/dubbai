@@ -88,6 +88,7 @@ every file produced. A fresh session must be able to resume from this log plus `
     "subtitleStyle": null,
     "translateOnScreenText": null,
     "keepOriginalVoices": null,
+    "speakingEmotions": null,
     "crop": null,
     "trim": null
   },
@@ -113,6 +114,9 @@ every file produced. A fresh session must be able to resume from this log plus `
 - `kickoff.keepOriginalVoices`: `true | false` (voiceover/both, null for subtitle); true = original speakers stay
   quietly under the dub (ducked), false = left out of the mix (ambient + dub only). Missing/null in a voice job = true
   (behavior of jobs from before the question existed)
+- `kickoff.speakingEmotions`: `true | false` (voiceover/both, null for subtitle). true = `tts` carries ElevenLabs v3
+  audio tags for emotion/delivery; false = `tts` is exactly `target` (no tags at all), voice default settings, no
+  emotion intervention. Missing/null in a voice job = true (behavior of older jobs)
 - `kickoff.crop`: `{x, y, w, h}` fractions (0..1) of the displayed frame (rotation applied) or null (whole frame).
   `kickoff.trim`: `{start, end}` seconds of the original (`end` null = to the end) or null. Both are per video: never
   copied into `settings.lastKickoff`. When either is set, `dubbai.mjs crop` writes `source/input.mp4` (libx264 crf 16,

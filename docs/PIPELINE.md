@@ -77,7 +77,8 @@ kickoff `translateOnScreenText` is true.)
 ## 7. translation (translator)
 - Input: `transcript/segments.json`, `transcript/speakers.json`, kickoff, jargon group file (only if `useJargons`).
 - Output: `translation/translation.<lang>.json` (schema in CONVENTIONS): per segment `target` (natural translation),
-  `subtitle` (cue text respecting line rules), `tts` (target + ElevenLabs v3 emotion tags), `emotion`, `jargonUsed`.
+  `subtitle` (cue text respecting line rules), `tts` (target + ElevenLabs v3 emotion tags when kickoff `speakingEmotions` is true; exactly `target`, no tags,
+  when it is false), `emotion`, `jargonUsed`.
 - Length budget: spoken target should take about the same time as the original segment (target syllables per second
   close to the original). Mark tight segments with `"tight": true`.
 - Keep names, brands, numbers correct. Never use the em dash.
@@ -98,6 +99,8 @@ kickoff `translateOnScreenText` is true.)
   for an API key. MCP not authorized: stage `waiting_user`, ask the owner to authorize `elevenlabs` with `/mcp`.
 - One clip per segment: `voices/tts/<segment id>.mp3`, model from `assets/settings.json` (`eleven_v3` for audio tags),
   voice from the assignment of the segment's speaker. Same voice settings for one speaker through the whole video.
+- Kickoff `speakingEmotions: false`: send plain text only (strip any `[...]` tag), voice default settings, no emotion
+  tuning, no regeneration for "wrong emotion".
 - Check each clip's duration against its slot: `py tools/pipeline/mix_audio.py J fit`. Too long: ask the translator
   for a shorter line and regenerate; small overflow: atempo up to 1.15.
 - Log every regeneration and why.

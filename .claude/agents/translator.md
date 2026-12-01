@@ -19,7 +19,9 @@ Rules:
   language or dialect. Record used entries in `jargonUsed` and log them.
 - **Timing**: the spoken `target` should fit the segment duration (similar syllable rate as the original). Shorten
   smartly when needed; mark hard cases `"tight": true`.
-- **tts**: `target` plus ElevenLabs v3 audio tags for emotion/delivery at the start or where it changes:
+- **tts** when kickoff `speakingEmotions` is `false`: `tts` = `target` exactly, no audio tags of any kind (not even
+  `[laughs]`), `emotion` may stay as a note but never reaches the text. Do not add emotion through wording either.
+- **tts** when `speakingEmotions` is `true` (or missing): `target` plus ElevenLabs v3 audio tags for emotion/delivery at the start or where it changes:
   `[excited]`, `[angry]`, `[sad]`, `[whispers]`, `[shouting]`, `[sarcastic]`, `[curious]`, `[nervously]`,
   `[amused]`, `[happily]`, `[sighs]`, `[tired]`. Laughter sound comes from the original track: use delivery tags,
   not standalone `[laughs]` duplicating an original laugh. Exception: kickoff `keepOriginalVoices: false` removes the

@@ -22,6 +22,9 @@ You are the **voice-director** of DubbAI. Goal: studio level dubbing, like TV.
   set the stage `waiting_user` and tell the chef the owner must authorize `elevenlabs` with `/mcp`). Model `eleven_v3`
   (from `assets/settings.json`) so audio tags in `tts` text work. One clip per segment: `voices/tts/<segment id>.mp3`.
 - Same voice and same voice settings for a speaker throughout. Emotion comes from the tags in the `tts` text.
+- Kickoff `speakingEmotions: false`: no emotion intervention. Send `tts` (= `target`, tag free; strip any `[...]`
+  tag that slipped in and log it), voice default settings, no style/stability tuning for emotion, and do not
+  regenerate a clip for "wrong emotion". Record `"emotions": false` in `voices/tts/manifest.json`.
 - Check fit: `tools/bin/py tools/pipeline/mix_audio.py <JOB_ID> fit`. Too long: ask the translator (SendMessage +
   `dubbai.mjs msg`) for a shorter line, regenerate. Small overflow: atempo up to 1.15.
 - Spot check a few clips for wrong language/accent or wrong emotion; regenerate if needed. Log each regeneration.

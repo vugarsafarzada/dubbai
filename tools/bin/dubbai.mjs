@@ -212,7 +212,7 @@ const cmd = {
       source: { type: url ? 'url' : 'file', url },
       createdAt: now.toISOString(), updatedAt: now.toISOString(),
       status: 'kickoff',
-      kickoff: { targetLanguage: settings.lastTargetLanguage ?? null, dubbingType: null, useJargons: null, jargonGroup: null, castingMode: null, subtitleStyle: settings.defaultSubtitleStyle ?? null, translateOnScreenText: null, keepOriginalVoices: null, crop: null, trim: null },
+      kickoff: { targetLanguage: settings.lastTargetLanguage ?? null, dubbingType: null, useJargons: null, jargonGroup: null, castingMode: null, subtitleStyle: settings.defaultSubtitleStyle ?? null, translateOnScreenText: null, keepOriginalVoices: null, speakingEmotions: null, crop: null, trim: null },
       stages: STAGES.map(({ applies, ...s }) => ({ ...s, applies, status: 'pending', startedAt: null, finishedAt: null, note: '' })),
       progress: { percent: 0, currentStage: 'intake', eta: null },
       agents: [],

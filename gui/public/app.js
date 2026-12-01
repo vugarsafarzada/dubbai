@@ -458,6 +458,7 @@ async function renderJob(id) {
           h('div', {}, h('b', {}, 'Crop / trim'), [k.crop ? `crop ${Math.round(k.crop.w * 100)}% x ${Math.round(k.crop.h * 100)}% of the frame` : null,
             k.trim ? `trim ${fmtSec(k.trim.start)} to ${k.trim.end == null ? 'end' : fmtSec(k.trim.end)}` : null].filter(Boolean).join(', ') || 'no'),
           k.dubbingType && k.dubbingType !== 'subtitle' ? h('div', {}, h('b', {}, 'Original voices'), k.keepOriginalVoices === false ? 'off' : 'quietly in background') : null,
+          k.dubbingType && k.dubbingType !== 'subtitle' ? h('div', {}, h('b', {}, 'Speaking emotions'), k.speakingEmotions === false ? 'off (plain voice)' : 'on') : null,
           k.subtitleStyle ? h('div', {}, h('b', {}, 'Subtitle style'), style?.name || k.subtitleStyle) : null));
       return;
     }
@@ -474,6 +475,7 @@ async function renderJob(id) {
       subtitleStyle: (styles.styles.some((s) => s.id === lastStyle) ? lastStyle : null) || styles.defaultStyle || '',
       translateOnScreenText: !!pick('translateOnScreenText'),
       keepOriginalVoices: pick('keepOriginalVoices') !== false,
+      speakingEmotions: pick('speakingEmotions') !== false,
       // crop / trim belong to this one video: never taken from the last job
       crop: k.crop || null, trim: k.trim || null,
     };
@@ -497,7 +499,7 @@ async function renderJob(id) {
       const draw = (v) => el.replaceChildren(...opts.map(([k2, label]) => h('button', { type: 'button', class: v === k2 ? 'on' : '', onclick: () => { onPick(k2); draw(k2); } }, label)));
       draw(val); return el;
     };
-    const jargonWrap = h('div'); const castWrap = h('label', { class: 'field' }); const origWrap = h('div', { class: 'field' }); const styleWrap = h('label', { class: 'field' });
+    const jargonWrap = h('div'); const castWrap = h('label', { class: 'field' }); const origWrap = h('div', { class: 'field' }); const emoWrap = h('div', { class: 'field' }); const styleWrap = h('label', { class: 'field' });
     const warn = h('div');
     const drawDeps = () => {
       // jargons
@@ -524,6 +526,12 @@ async function renderJob(id) {
       origWrap.replaceChildren(h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Original voices'),
         h('label', { class: 'modal-check' }, origCb, h('span', {}, 'Keep the original speakers quietly in the background')),
         h('span', { class: 'small muted' }, 'On: the original voices are heard softly under the dub (ducked). Off: only music, effects and the dubbed voices.'));
+      emoWrap.classList.toggle('hidden', !voice);
+      const emoCb = h('input', { type: 'checkbox', checked: f.speakingEmotions });
+      emoCb.onchange = () => { f.speakingEmotions = emoCb.checked; };
+      emoWrap.replaceChildren(h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Speaking emotions'),
+        h('label', { class: 'modal-check' }, emoCb, h('span', {}, 'Speak with emotions (ElevenLabs v3 audio tags)')),
+        h('span', { class: 'small muted' }, 'On: each line gets emotion and delivery tags ([excited], [sad], [whispers]...). Off: plain text, the voice as it is, no emotion added.'));
       styleWrap.classList.toggle('hidden', !subs);
       const styleSel = h('select', { onchange: (e) => { f.subtitleStyle = e.target.value; drawDeps(); } },
         styles.styles.map((s) => h('option', { value: s.id, selected: s.id === f.subtitleStyle }, s.name)));
@@ -560,7 +568,7 @@ async function renderJob(id) {
         h('div', { class: 'field' }, h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Use jargons'), jargonSeg, jargonWrap),
         h('div', { class: 'field' }, h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Translate on-screen text'), onscreenSeg,
           h('span', { class: 'small muted' }, 'Titles and captions in the video (not the speech subtitles) are blurred and replaced with the translation. Watermarks and scene text stay.')),
-        castWrap, origWrap, styleWrap, cropField),
+        castWrap, origWrap, emoWrap, styleWrap, cropField),
       warn,
       h('div', { class: 'row', style: { marginTop: '14px' } }, saveBtn, h('span', { class: 'muted small' }, 'Saved with dubbai.mjs kickoff, then the kickoff stage is marked done.')));
   }
