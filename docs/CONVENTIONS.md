@@ -85,7 +85,8 @@ every file produced. A fresh session must be able to resume from this log plus `
     "jargonGroup": null,
     "castingMode": null,
     "subtitleStyle": null,
-    "translateOnScreenText": null
+    "translateOnScreenText": null,
+    "keepOriginalVoices": null
   },
   "stages": [
     { "key": "intake", "title": "Intake", "weight": 5, "status": "done",
@@ -106,6 +107,9 @@ every file produced. A fresh session must be able to resume from this log plus `
 - `kickoff.castingMode`: `auto | manual` (only for voiceover/both, else null)
 - `kickoff.subtitleStyleOverrides`: optional object deep-merged over the chosen style by `build-props.mjs` for this job only (example `{"position":{"marginPct":26.5}}`; `marginPct` is a % of video HEIGHT). Never edit the shared style file for one job.
 - `kickoff.translateOnScreenText`: `true | false`; true adds the `onscreen_text` stage (false skips it)
+- `kickoff.keepOriginalVoices`: `true | false` (voiceover/both, null for subtitle); true = original speakers stay
+  quietly under the dub (ducked), false = left out of the mix (ambient + dub only). Missing/null in a voice job = true
+  (behavior of jobs from before the question existed)
 - `kickoff.jargonGroup`: `<lang>/<group>` like `az/baku-street`, null when `useJargons` is false
 - stage `status`: `pending | running | done | skipped | failed | waiting_user`
 - agent `status`: `active | idle | done | failed`

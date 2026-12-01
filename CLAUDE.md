@@ -87,8 +87,11 @@ Owner's original spec (Azerbaijani): `docs/SPEC_ORIGINAL.md`. Contract for files
 6. **Translate on-screen text?** yes/no (every dubbing type). Yes: titles, captions and labels shown in the video (not
    the speech subtitles) are blurred and replaced with their translation at the same place and time. Watermarks,
    handles and scene text (packaging, signs) are kept.
+7. **Keep the original voices quietly in the background?** yes/no (VoiceOver/Both only; GUI: checkbox, default = last
+   answer, else yes). Yes: the original speakers stay audible softly under the dub (ducked, section 4). No: they are
+   left out of the mix completely (only ambient + dubbed voices). Owner rule 2026-12-01: asked per video, never assumed.
 
-Save: `node tools/bin/dubbai.mjs kickoff <JOB_ID> '{"targetLanguage":"az","dubbingType":"both","useJargons":true,"jargonGroup":"az/baku-street","castingMode":"auto","subtitleStyle":"clean-box","translateOnScreenText":false}'`
+Save: `node tools/bin/dubbai.mjs kickoff <JOB_ID> '{"targetLanguage":"az","dubbingType":"both","useJargons":true,"jargonGroup":"az/baku-street","castingMode":"auto","subtitleStyle":"clean-box","translateOnScreenText":false,"keepOriginalVoices":true}'`
 then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
 
 ## 4. Quality rules by type
@@ -125,11 +128,15 @@ then `node tools/bin/dubbai.mjs stage <JOB_ID> kickoff done`.
 - **Emotions matter**: detect the emotion and delivery of every line (from words, punctuation, audio cues and frames)
   and put ElevenLabs v3 audio tags into the `tts` text (`[excited]`, `[angry]`, `[sad]`, `[whispers]`, `[sarcastic]`,
   `[curious]`, `[nervously]`, `[shouting]`, ...). Laughing while talking: use a delivery tag like `[amused]` or
-  `[happily]`. The laugh sounds themselves come from the original track in the background (do not generate
-  standalone `[laughs]` that duplicate a laugh the original already has).
+  `[happily]`. With `keepOriginalVoices` on, the laugh sounds themselves come from the original track in the
+  background (do not generate standalone `[laughs]` that duplicate a laugh the original already has). With it off,
+  the original laughs are gone too, so a laugh the original has may be voiced with a `[laughs]` tag.
 - **Ambient sound is never removed**: the final mix = ambient (music, effects, room) at full level + original voices
   ducked (`originalVocalsDuckDb` under dubbed speech, `originalVocalsGapDb` between lines so reactions stay audible)
   + dubbed voices. Values live in `assets/settings.json`.
+- **Original voices are a kickoff choice** (`keepOriginalVoices`, question 7): only when it is `true` (or missing, for
+  older jobs) are the ducked original voices in the mix. `false`: ambient + dubbed voices only (`build-props.mjs`
+  sets `originalVocalsSrc` to null, `mix_audio.py` skips `vocals.wav`).
 - **Timing**: a dubbed line must fit its slot (until the next line starts). If too long: first rephrase shorter
   (translator), then speed up at most 1.15x. Never let two dubbed lines overlap unless the originals overlap.
 

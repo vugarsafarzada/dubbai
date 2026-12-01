@@ -312,7 +312,10 @@ const audio = {
 if (wantsDub) {
   const vocals = requireFile(path.join(jobDir, 'audio', 'vocals.wav'), 'separated vocals', 'run the audio_separation stage');
   const ambient = requireFile(path.join(jobDir, 'audio', 'ambient.wav'), 'separated ambient', 'run the audio_separation stage');
-  audio.originalVocalsSrc = expose(vocals, 'audio');
+  // kickoff.keepOriginalVoices: false = the original speakers are not heard at all (only ambient + dub).
+  // null/undefined (jobs from before the question existed) keeps the old behavior: original voices ducked.
+  if (k.keepOriginalVoices === false) console.log('keepOriginalVoices is off: original vocals are left out of the mix');
+  else audio.originalVocalsSrc = expose(vocals, 'audio');
   audio.ambientSrc = expose(ambient, 'audio');
 
   const va = readJson(path.join(jobDir, 'voices', 'voice_assignments.json'), 'voice_assignments.json (run the casting stage)');

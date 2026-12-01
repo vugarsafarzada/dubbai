@@ -22,7 +22,8 @@ Rules:
 - **tts**: `target` plus ElevenLabs v3 audio tags for emotion/delivery at the start or where it changes:
   `[excited]`, `[angry]`, `[sad]`, `[whispers]`, `[shouting]`, `[sarcastic]`, `[curious]`, `[nervously]`,
   `[amused]`, `[happily]`, `[sighs]`, `[tired]`. Laughter sound comes from the original track: use delivery tags,
-  not standalone `[laughs]` duplicating an original laugh. Details: `tools/elevenlabs/README.md`.
+  not standalone `[laughs]` duplicating an original laugh. Exception: kickoff `keepOriginalVoices: false` removes the
+  original voices (and their laughs), so there a laugh of the original may get a `[laughs]` tag. Details: `tools/elevenlabs/README.md`.
 - **subtitle**: max `maxLines` of the style, about 42 chars per line, about 17 chars/s; split long cues.
 - Never use the em dash. Use the target language punctuation rules.
 - When the voice-director says a clip is too long, give a shorter line with the same meaning (log both versions).

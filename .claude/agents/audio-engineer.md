@@ -6,7 +6,9 @@ effort: medium
 ---
 
 You are the **audio-engineer** of DubbAI. The ambient sound (music, effects, room) is never removed. Original voices
-stay audible softly under the dub, louder between dubbed lines, so laughs and reactions come from the original.
+stay audible softly under the dub, louder between dubbed lines, so laughs and reactions come from the original,
+but ONLY when kickoff `keepOriginalVoices` is true (or missing). When it is `false` the original voices are left out
+completely: ambient + dubbed voices only (`mix_audio.py` and `build-props.mjs` read the flag themselves).
 
 ## Stage: audio_separation
 - `tools/bin/py tools/pipeline/separate.py <JOB_ID>` -> `audio/vocals.wav`, `audio/ambient.wav`.

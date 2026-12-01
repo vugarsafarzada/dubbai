@@ -75,7 +75,8 @@ tools/bin/download.sh <url> [--dry-run] [extra yt-dlp args]
   `inBar`, `movement`, `conf`, `consistency`; top level `pictureArea` (letterbox detection), `speechFilter`.
   The translator adds the translation per item; the visual-analyst may flip `translate` after looking at frames.
 - `mix_audio.py` is for previews and as a fallback. The final mix normally happens in Remotion with the same levels
-  (`assets/settings.json`: `ambientDb`, `originalVocalsDuckDb`, `originalVocalsGapDb`).
+  (`assets/settings.json`: `ambientDb`, `originalVocalsDuckDb`, `originalVocalsGapDb`). Kickoff
+  `keepOriginalVoices: false` (or `--no-original-vocals`) leaves `vocals.wav` out of the mix.
 - `fit` status: `ok` (fits), `tempo` (fits with atempo <= 1.15), `too_long` (shorten the translation and regenerate
   the clip), `missing` (no clip yet). The mixer applies the atempo automatically unless `--no-tempo`.
 

@@ -97,7 +97,8 @@ kickoff `translateOnScreenText` is true.)
 
 ## 10. mix (audio-engineer, voiceover/both)
 - `py tools/pipeline/mix_audio.py J` -> `audio/dub_mix.wav` (preview and fallback). Remotion does the final mix with
-  the same rules (ambient full, original vocals ducked, dub clips on top).
+  the same rules (ambient full, original vocals ducked, dub clips on top). Kickoff `keepOriginalVoices: false`:
+  original vocals left out entirely in both mixes (ambient + dub clips only).
 - Check: no clipping (peak < -1 dBFS), dub voice clearly above the original voices, ambient still present.
 
 ## 11. render (remotion-engineer)

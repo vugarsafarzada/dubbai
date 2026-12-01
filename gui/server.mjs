@@ -560,7 +560,8 @@ route('POST', '/api/jobs/([^/]+)/kickoff', async (req, res, [rawId]) => {
   const subtitleStyle = subs ? b.subtitleStyle : null;
   if (subs && (!SLUG_RE.test(subtitleStyle || '') || !fs.existsSync(path.join(P.styles, `${subtitleStyle}.json`)))) throw bad('choose a subtitle style');
   const translateOnScreenText = b.translateOnScreenText === true;
-  const kickoff = { targetLanguage: b.targetLanguage, dubbingType: b.dubbingType, useJargons, jargonGroup, castingMode, subtitleStyle, translateOnScreenText };
+  const keepOriginalVoices = voice ? b.keepOriginalVoices !== false : null;
+  const kickoff = { targetLanguage: b.targetLanguage, dubbingType: b.dubbingType, useJargons, jargonGroup, castingMode, subtitleStyle, translateOnScreenText, keepOriginalVoices };
   await runCli(['kickoff', id, JSON.stringify(kickoff)]);
   await runCli(['stage', id, 'kickoff', 'done']);
   json(res, jobState(id));

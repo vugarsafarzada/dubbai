@@ -2,7 +2,8 @@
 
 Subcommands:
   mix (default)  audio/ambient.wav (ambientDb) + audio/vocals.wav ducked (originalVocalsDuckDb while a dub
-                 clip plays, originalVocalsGapDb between clips, 60 ms ramps) + TTS clips
+                 clip plays, originalVocalsGapDb between clips, 60 ms ramps; left out entirely when
+                 kickoff.keepOriginalVoices is false, or with --no-original-vocals) + TTS clips
                  voices/tts/<segment id>.(mp3|wav) placed at the segment start
                  -> audio/dub_mix.wav (48 kHz stereo pcm_s16le, soft limited)
                  Clips longer than their slot get atempo (cap --max-tempo, default 1.15) unless --no-tempo.
@@ -23,7 +24,7 @@ import numpy as np
 from _common import PipelineError, ffprobe_duration, main_wrapper, make_parser, read_json, settings, write_json
 
 USAGE = ("tools/bin/py tools/pipeline/mix_audio.py <JOB_ID> [mix|fit] [--lang az] [--max-tempo 1.15] "
-         "[--no-tempo] [--duck-db -20] [--gap-db -8] [--ambient-db 0] [--tts-db 0] [--out dub_mix.wav] [--strict]")
+         "[--no-tempo] [--duck-db -20] [--gap-db -8] [--ambient-db 0] [--no-original-vocals] [--tts-db 0] [--out dub_mix.wav] [--strict]")
 
 SR = 48000
 RAMP = 0.06
@@ -179,10 +180,13 @@ def cmd_mix(job, args):
         intervals.append((c[0] / SR, (c[0] + len(a)) / SR))
 
     amb = sf.SoundFile(str(amb_p))
-    voc = sf.SoundFile(str(voc_p)) if voc_p.exists() else None
+    keep = (job.job_json().get("kickoff") or {}).get("keepOriginalVoices") is not False and not args.no_original_vocals
+    voc = sf.SoundFile(str(voc_p)) if keep and voc_p.exists() else None
     if amb.samplerate != SR or (voc and voc.samplerate != SR):
         raise PipelineError("ambient/vocals must be 48 kHz (re-run separate.py)")
-    if voc is None:
+    if not keep:
+        job.log("Original voices off (kickoff keepOriginalVoices=false): mixing ambient + dub only")
+    elif voc is None:
         job.log("audio/vocals.wav missing: mixing without original vocals")
     n_total = amb.frames
     out_p = job.path("audio", args.out)
@@ -253,6 +257,7 @@ if __name__ == "__main__":
     ap.add_argument("--duck-db", type=float, default=None, help="original vocals level under clips")
     ap.add_argument("--gap-db", type=float, default=None, help="original vocals level between clips")
     ap.add_argument("--ambient-db", type=float, default=None, help="ambient level")
+    ap.add_argument("--no-original-vocals", action="store_true", help="leave the original vocals out of the mix")
     ap.add_argument("--tts-db", type=float, default=0.0, help="dub clip level")
     ap.add_argument("--out", default="dub_mix.wav", help="output file name inside audio/")
     ap.add_argument("--strict", action="store_true", help="fit: exit 2 when a clip is too long even at max tempo")

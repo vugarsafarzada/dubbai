@@ -298,6 +298,7 @@ async function renderJob(id) {
           h('div', {}, h('b', {}, 'Jargons'), k.useJargons ? k.jargonGroup : 'no'),
           h('div', {}, h('b', {}, 'On-screen text'), k.translateOnScreenText ? 'translate' : 'keep'),
           k.castingMode ? h('div', {}, h('b', {}, 'Casting'), k.castingMode) : null,
+          k.dubbingType && k.dubbingType !== 'subtitle' ? h('div', {}, h('b', {}, 'Original voices'), k.keepOriginalVoices === false ? 'off' : 'quietly in background') : null,
           k.subtitleStyle ? h('div', {}, h('b', {}, 'Subtitle style'), style?.name || k.subtitleStyle) : null));
       return;
     }
@@ -313,6 +314,7 @@ async function renderJob(id) {
       castingMode: pick('castingMode') || 'auto',
       subtitleStyle: (styles.styles.some((s) => s.id === lastStyle) ? lastStyle : null) || styles.defaultStyle || '',
       translateOnScreenText: !!pick('translateOnScreenText'),
+      keepOriginalVoices: pick('keepOriginalVoices') !== false,
     };
     const langSel = h('select', {}, h('option', { value: '' }, 'Choose...'), LANGUAGES.map(([c, n]) => h('option', { value: c, selected: c === f.targetLanguage }, `${n} (${c})`)));
     const seg = (opts, val, onPick) => {
@@ -320,7 +322,7 @@ async function renderJob(id) {
       const draw = (v) => el.replaceChildren(...opts.map(([k2, label]) => h('button', { type: 'button', class: v === k2 ? 'on' : '', onclick: () => { onPick(k2); draw(k2); } }, label)));
       draw(val); return el;
     };
-    const jargonWrap = h('div'); const castWrap = h('label', { class: 'field' }); const styleWrap = h('label', { class: 'field' });
+    const jargonWrap = h('div'); const castWrap = h('label', { class: 'field' }); const origWrap = h('div', { class: 'field' }); const styleWrap = h('label', { class: 'field' });
     const warn = h('div');
     const drawDeps = () => {
       // jargons
@@ -341,6 +343,12 @@ async function renderJob(id) {
       castWrap.classList.toggle('hidden', !voice);
       castWrap.replaceChildren(h('span', {}, 'Casting mode'), seg([['auto', 'Auto'], ['manual', 'Manual']], f.castingMode, (v) => { f.castingMode = v; }),
         h('span', { class: 'small' }, f.castingMode === 'manual' ? 'The chef lists the speakers and asks you who voices whom.' : 'The chef assigns voices from the cast.'));
+      origWrap.classList.toggle('hidden', !voice);
+      const origCb = h('input', { type: 'checkbox', checked: f.keepOriginalVoices });
+      origCb.onchange = () => { f.keepOriginalVoices = origCb.checked; };
+      origWrap.replaceChildren(h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Original voices'),
+        h('label', { class: 'modal-check' }, origCb, h('span', {}, 'Keep the original speakers quietly in the background')),
+        h('span', { class: 'small muted' }, 'On: the original voices are heard softly under the dub (ducked). Off: only music, effects and the dubbed voices.'));
       styleWrap.classList.toggle('hidden', !subs);
       const styleSel = h('select', { onchange: (e) => { f.subtitleStyle = e.target.value; drawDeps(); } },
         styles.styles.map((s) => h('option', { value: s.id, selected: s.id === f.subtitleStyle }, s.name)));
@@ -377,7 +385,7 @@ async function renderJob(id) {
         h('div', { class: 'field' }, h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Use jargons'), jargonSeg, jargonWrap),
         h('div', { class: 'field' }, h('span', { class: 'muted small', style: { fontWeight: 550 } }, 'Translate on-screen text'), onscreenSeg,
           h('span', { class: 'small muted' }, 'Titles and captions in the video (not the speech subtitles) are blurred and replaced with the translation. Watermarks and scene text stay.')),
-        castWrap, styleWrap),
+        castWrap, origWrap, styleWrap),
       warn,
       h('div', { class: 'row', style: { marginTop: '14px' } }, saveBtn, h('span', { class: 'muted small' }, 'Saved with dubbai.mjs kickoff, then the kickoff stage is marked done.')));
   }

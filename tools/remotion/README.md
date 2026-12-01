@@ -143,7 +143,8 @@ On-screen text (`onscreenText`, any mode, from `kickoff.translateOnScreenText`):
 
 Audio:
 - `subtitle`: the video plays with its original soundtrack, untouched (verified: same RMS/peak as the source).
-- `voiceover` / `both`: video muted; `ambientSrc` at `ambientDb`; `originalVocalsSrc` volume computed per frame:
+- `voiceover` / `both`: video muted; `ambientSrc` at `ambientDb`; `originalVocalsSrc` (null when kickoff
+  `keepOriginalVoices` is false: no original voices at all) volume computed per frame:
   `gapDb` with no dub, `duckDb` while any clip plays, linear ramps of 150 ms before each clip start and after each clip end
   (dB interpolated); each clip is `<Sequence from={round(start*fps)}><Audio/></Sequence>` at `volumeDb`.
 - Audio uses `<Audio>` / `<Video>` from `@remotion/media`.
